@@ -7,6 +7,7 @@ import { acknowledged, back, errorText, str } from "@/lib/flash";
 import { GoogleGeocodeProvider } from "@/lib/integrations/geocode";
 import { parseDollarsToCents } from "@/lib/money";
 import { MAX_RENTALS, parseQty } from "@/lib/rentals/add-rentals";
+import { formatDate } from "@/lib/dates";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 // Every action re-checks the caller's role; the database checks again
@@ -102,6 +103,70 @@ export async function addRentals(_previous: AddRentalsState, form: FormData): Pr
   if (booked) parts.push(`${booked === 1 ? "1 drop is" : `${booked} drops are`} on the run, unassigned.`);
   revalidatePath("/office", "layout");
   const href = new URLSearchParams({ date: parsed[0].drop_date, notice: parts.join(" ") });
+  return { ok: true, href: `/office/dumpsters?${href}`, at: Date.now() };
+}
+
+// New dumpster job ---------------------------------------------------------------
+
+const BookingPayload = z
+  .object({
+    customer_id: z.guid().optional(),
+    new_customer: z
+      .object({
+        name: z.string().trim().min(1).max(120),
+        phone: z.string().regex(/^\+1\d{10}$/).nullable(),
+        email: z.email().max(200).nullable(),
+      })
+      .optional(),
+    site_id: z.guid().optional(),
+    address: z.string().trim().min(1).max(300).optional(),
+    drop_date: z.iso.date(),
+    size_yards: z.number().int().positive().max(60).nullable(),
+    driver_id: z.guid().nullable(),
+    notes: z.string().max(500).nullable(),
+    confirm_email: z.boolean(),
+  })
+  .refine((b) => Boolean(b.customer_id) !== Boolean(b.new_customer), "customer")
+  .refine((b) => Boolean(b.site_id) !== Boolean(b.address), "address");
+
+/** What the New dumpster job form gets back: the refusal (with the field to fix), or where to go once booked. */
+export type BookRentalState =
+  | { ok: false; error: string; field: string | null; at: number }
+  | { ok: true; href: string; at: number }
+  | null;
+
+/**
+ * Books a phone or walk-in order: the customer (new or known), the address,
+ * the rental and its drop, like approving a request. The customer hears
+ * nothing unless the office ticked the confirmation email.
+ */
+export async function bookRental(_previous: BookRentalState, form: FormData): Promise<BookRentalState> {
+  await requireStaff();
+  const supabase = await createSupabaseServerClient();
+  const refuse = (error: string, field: string | null = null): BookRentalState => ({ ok: false, error, field, at: Date.now() });
+  let parsed: z.infer<typeof BookingPayload>;
+  try {
+    parsed = BookingPayload.parse(JSON.parse(str(form, "booking")));
+  } catch {
+    return refuse("Reload the page and fill in the job again.");
+  }
+
+  // A new address goes in as the map writes it, with the town for the driver's run.
+  let booking: Record<string, unknown> = parsed;
+  if (parsed.address) {
+    const found = await place(parsed.address);
+    if (found) booking = { ...parsed, address: found.formattedAddress, area: found.locality, lat: found.lat, lng: found.lng, place_id: found.placeId };
+  }
+
+  const { data, error } = await supabase.rpc("book_rental", { p_booking: booking });
+  if (error) return refuse(errorText(error), error.hint === "existing_customer" ? "newPhone" : null);
+
+  const result = (data ?? {}) as { rental_id?: string; emailed_to?: string | null };
+  const parts = [`Booked for ${formatDate(parsed.drop_date)}.`];
+  parts.push(parsed.driver_id ? "It's on the driver's run." : "It's on the run, waiting for a driver.");
+  parts.push(result.emailed_to ? `A confirmation email is going to ${result.emailed_to}.` : "The customer wasn't sent anything.");
+  revalidatePath("/office", "layout");
+  const href = new URLSearchParams({ date: parsed.drop_date, notice: parts.join(" ") });
   return { ok: true, href: `/office/dumpsters?${href}`, at: Date.now() };
 }
 

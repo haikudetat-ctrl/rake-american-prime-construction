@@ -126,13 +126,14 @@ export default async function DispatchPage({ searchParams }: PageProps<"/office/
         {!isToday && <Link className="btn-secondary" href="/office/dumpsters">Today</Link>}
         <Link className="btn-secondary" href={`/office/dumpsters?date=${addDays(date, 1)}`}>Next day ›</Link>
         <Link className="btn-secondary" href="/office/cans">Fleet availability</Link>
+        <Link className="btn sm:ml-auto" href="/office/dumpsters/new">New dumpster job</Link>
       </nav>
 
       <WithRail rail={<DispatchRail date={date} waiting={waiting} fleet={fleet} />}>
         <div className="space-y-7">
           {error && <Unavailable area="Dispatch">Reload to try again. Nothing below is shown as empty until it loads.</Unavailable>}
           {!error && runs.length === 0 && (
-            <Empty title="No stops scheduled">Approve a request or add a rental below, and its drop shows up here.</Empty>
+            <Empty title="No stops scheduled">Book a new dumpster job, approve a request, or add rentals below, and its drop shows up here.</Empty>
           )}
 
           {runs.map((run) => (
