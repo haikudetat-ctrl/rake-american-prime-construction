@@ -57,7 +57,10 @@ export default async function TodayPage({ searchParams }: PageProps<"/office">) 
         <p className="eyebrow">Today · {formatDate(today)}</p>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="page-title">Keep work moving</h1>
-          <Link href="/office/invoices/new" className="btn ml-auto">Quick invoice</Link>
+          <div className="ml-auto flex flex-wrap gap-2">
+            <Link href="/office/dumpsters/new" className="btn-secondary">New dumpster job</Link>
+            <Link href="/office/invoices/new" className="btn">Quick invoice</Link>
+          </div>
         </div>
         <p className="text-muted">
           {unavailable.length

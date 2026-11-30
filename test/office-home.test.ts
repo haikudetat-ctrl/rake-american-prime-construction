@@ -51,9 +51,10 @@ const props = () => ({ params: Promise.resolve({}), searchParams: Promise.resolv
 const render = async () => renderToStaticMarkup(await HomePage(props()));
 
 describe('Today', () => {
-  it('has a quick invoice button at the top', async () => {
+  it('has quick invoice and new dumpster job buttons at the top', async () => {
     const html = await render();
-    expect(html).toMatch(/<a class="btn ml-auto" href="\/office\/invoices\/new">Quick invoice<\/a>/);
+    expect(html).toMatch(/<a class="btn" href="\/office\/invoices\/new">Quick invoice<\/a>/);
+    expect(html).toMatch(/<a class="btn-secondary" href="\/office\/dumpsters\/new">New dumpster job<\/a>/);
   });
 
   it('says plainly when nothing needs review and nothing is scheduled', async () => {

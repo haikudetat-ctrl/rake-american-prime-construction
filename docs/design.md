@@ -144,6 +144,20 @@ built so they attach to `companies`, `brands`, and `memberships` without change.
 3. Office approves (creates `customer`/`site` if new, a `rental`, and a `drop`
    stop) or declines/reschedules. Customer gets a confirmation email/SMS.
 
+### New dumpster job (Nov 30)
+Today and Dispatch → **New dumpster job** (`/office/dumpsters/new`) books a phone or
+walk-in order the way approving a request does, without the request: a customer in
+Rake or a new one typed in (name plus phone or email; a phone or email already on a
+customer points the office to them), one of their addresses or a new one (geocoded,
+reused if they already have it), drop day (opens on tomorrow), size (opens on 20
+yards), driver (opens on the first driver) and a note for the driver. One
+transaction (`book_rental`) creates the customer, contact, site, rental and drop
+stop through `create_rental_internal`, so it lands on Dispatch, Today and the
+Google calendar like an approved request. The customer is sent nothing unless the
+office ticks **Email a booking confirmation**, which queues the same
+`request_approved` email an approval sends. No text goes out from here. Past days
+are refused and pointed to Add rentals.
+
 ### Adding rentals from the office (Nov 13)
 Dispatch → **Add rentals** takes one rental or a list ("+ Another rental" copies the
 customer, day and status; "Paste a list of addresses" makes one per line). Each is:
