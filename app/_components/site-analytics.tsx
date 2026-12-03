@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+import { track } from "@vercel/analytics";
 import { Analytics, type BeforeSendEvent } from "@vercel/analytics/next";
 
 /**
@@ -18,5 +20,26 @@ function beforeSend(event: BeforeSendEvent): BeforeSendEvent | null {
 }
 
 export function SiteAnalytics() {
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const brand = url.searchParams.get("utm_campaign");
+    const placement = url.searchParams.get("utm_content");
+    if (
+      !PRIVATE.test(url.pathname) &&
+      url.searchParams.get("utm_source") === "qr" &&
+      (brand === "dropwise" || brand === "authority") &&
+      placement && ["business-card", "hanger", "sign", "dumpster", "truck"].includes(placement)
+    ) {
+      // One arrival per browser tab and QR campaign; never send customer fields.
+      const key = `qr:${brand}:${placement}`;
+      try {
+        if (sessionStorage.getItem(key)) return;
+        track("qr_visit", { brand, placement });
+        sessionStorage.setItem(key, "1");
+      } catch {
+        // Storage restrictions must never interrupt the public page.
+      }
+    }
+  }, []);
   return <Analytics beforeSend={beforeSend} />;
 }
