@@ -42,6 +42,11 @@ measurement.
   straight from the browser through a one-time signed URL, then read back,
   checked and fingerprinted on the server. Their fingerprints are part of the
   proposal's content hash, and their pages are appended to the PDF.
+- **Price lists**: the line table also offers the lists the quick invoice
+  picks from, each contractor's rates (`sub_price_items`) and the dumpster
+  list. Picking one fills the name, unit and that list's rate; the rate is
+  what a contractor is billed, so it is a starting point to edit, not the
+  homeowner's price. Nothing links back: the line is a copy.
 - **Saved items** (`proposal_items`) and **templates** (`proposal_templates`)
   are copied onto a proposal when used; editing them later changes nothing
   already written.

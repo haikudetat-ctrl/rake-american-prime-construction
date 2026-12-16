@@ -7,7 +7,7 @@ import { runMoneyAction } from "@/app/_ui/money-form";
 import { AttachmentList, CoverSheet, RichText, SectionLines, SectionSheet, Sheet, SheetFooter, SummaryRows, type PaperBrand } from "@/app/_proposal/paper";
 import { formatCents } from "@/lib/money";
 import { LIMITS, sendProblems } from "@/lib/proposals/custom";
-import { beginAttachment, finishAttachment, removeAttachment, saveAsTemplate, saveCustomDraft, type SavedItem } from "./actions";
+import { beginAttachment, finishAttachment, removeAttachment, saveAsTemplate, saveCustomDraft, type PriceListItem, type SavedItem } from "./actions";
 import { Ico, type BuilderIcon } from "./_icons";
 import { Describe, LineEditor } from "./_line-editor";
 import { blankSection, moved, secTotal, toDraft, toSection, type Sec, type Work } from "./_model";
@@ -23,7 +23,7 @@ const ZOOMS = [0.75, 0.9, 1, 1.1, 1.25];
  * in place. Changes save themselves; Preview shows the finished proposal and
  * Send hands it to the same sending step every proposal goes through.
  */
-export function Builder({ proposalId, number, lead, brand, preparedOn, initial, initialAttachments, initialLibrary }: {
+export function Builder({ proposalId, number, lead, brand, preparedOn, initial, initialAttachments, initialLibrary, priceLists }: {
   proposalId: string;
   number: number;
   lead: Lead;
@@ -32,6 +32,7 @@ export function Builder({ proposalId, number, lead, brand, preparedOn, initial, 
   initial: Work;
   initialAttachments: Shown[];
   initialLibrary: SavedItem[];
+  priceLists: PriceListItem[];
 }) {
   const [work, setWork] = useState(initial);
   const [attachments, setAttachments] = useState(initialAttachments);
@@ -473,7 +474,7 @@ export function Builder({ proposalId, number, lead, brand, preparedOn, initial, 
       )}
 
       {editing && editingSection && (
-        <LineEditor key={editing.sectionId} section={editingSection} address={lead.address} library={library} focusRowId={editing.rowId}
+        <LineEditor key={editing.sectionId} section={editingSection} address={lead.address} library={library} priceLists={priceLists} focusRowId={editing.rowId}
           onLibrary={(item) => setLibrary((list) => [item, ...list.filter((i) => i.id !== item.id && i.name.toLowerCase() !== item.name.toLowerCase())])}
           onSave={(next) => { patchSection(next.systemId, { name: next.name, items: next.items }); setEditing(null); }}
           onClose={() => setEditing(null)} />
