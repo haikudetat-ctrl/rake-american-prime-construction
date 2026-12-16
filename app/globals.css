@@ -165,7 +165,21 @@ body {
   .table td {
     @apply border-b border-border/70 px-2 py-2.5 align-top;
   }
+  /* A field inside the proposal builder's line table: quieter than .input until used. */
+  .cell {
+    @apply min-h-11 w-full rounded-row border border-border bg-surface px-3 text-sm outline-none hover:border-muted focus:border-accent;
+  }
   .pill {
     @apply inline-flex items-center rounded-full border border-border px-2 py-0.5 text-xs font-medium;
   }
+}
+
+/* Proposal builder: the line editor slides up, popovers and dialogs ease in. */
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
 }

@@ -90,7 +90,7 @@ async function deliverProposalEmail(message: OutboxMessage, email: { apiKey: str
   const brand = await roofingBrand(message.company_id);
   if (message.kind === "proposal_link") {
     if (proposal.status !== "sent") throw new Skip(`proposal is ${proposal.status}`);
-    const content = proposalLinkEmail({ name: String(p.name), number: proposal.content.number, link: `${appUrl}/p/${p.token}` }, brand);
+    const content = proposalLinkEmail({ name: String(p.name), number: proposal.content.number, link: `${appUrl}/p/${p.token}`, custom: proposal.kind === "custom" }, brand);
     await sendEmail({ apiKey: email.apiKey, from: `${brand.name} <${email.from}>`, to: String(p.to), replyTo: brand.email, ...content });
     return;
   }
@@ -108,7 +108,7 @@ async function deliverProposalEmail(message: OutboxMessage, email: { apiKey: str
     return;
   }
   const content = proposalSignedEmail(
-    { name: proposal.lead.name, number: proposal.content.number, option: proposal.signature.option.name, totalCents: proposal.signature.totalCents },
+    { name: proposal.lead.name, number: proposal.content.number, option: proposal.signature.option.name, totalCents: proposal.signature.totalCents, custom: proposal.kind === "custom" },
     brand,
   );
   await sendEmail({
@@ -244,7 +244,8 @@ async function deliver(message: OutboxMessage): Promise<void> {
         appUrl,
       );
     } else if (message.kind === "proposal_link") {
-      body = proposalLinkSms({ name: String(p.name), link: `${appUrl}/p/${p.token}` }, await roofingBrand(message.company_id));
+      const { data: sent } = await adminClient().from("proposals").select("kind").eq("id", String(p.proposal_id)).maybeSingle();
+      body = proposalLinkSms({ name: String(p.name), link: `${appUrl}/p/${p.token}`, custom: sent?.kind === "custom" }, await roofingBrand(message.company_id));
     } else if (message.kind === "proposal_signed") {
       body = proposalSignedSms(
         {

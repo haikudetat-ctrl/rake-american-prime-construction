@@ -1,5 +1,6 @@
 import "server-only";
 import { contentHash, optionPrice, PLACEHOLDER_TERMS, scopeLines, type ProposalAddon, type ProposalContent, type ProposalOption } from "@/lib/proposals/content";
+import { readDoc, type CustomDoc, type CustomSection } from "@/lib/proposals/custom";
 import type { ContractorFacts } from "@/lib/proposals/disclosures";
 import { formatPhone } from "@/lib/phone";
 import { adminClient } from "@/lib/supabase/admin";
@@ -73,6 +74,10 @@ export type FullProposal = {
   companyId: string;
   leadId: string;
   status: "draft" | "sent" | "signed" | "void";
+  kind: "roofing" | "custom";
+  /** Custom proposals: who else signs and what is attached (with storage paths, never shown to the homeowner). */
+  doc: CustomDoc;
+  updatedAt: string;
   token: string | null;
   storedHash: string | null;
   sentAt: string | null;
@@ -85,6 +90,7 @@ export type FullProposal = {
   signature: {
     systemId: string; option: ProposalOption; addons: ProposalAddon[]; totalCents: number; signerName: string;
     signaturePath: string; ip: string | null; userAgent: string | null; contentHash: string; signedAt: string;
+    cosignerName: string | null; cosignerSignaturePath: string | null; customerNotes: string | null;
   } | null;
 };
 
@@ -104,21 +110,36 @@ export async function loadFullProposal(by: { id: string } | { token: string }): 
   const sig = (Array.isArray(p.proposal_signatures) ? p.proposal_signatures[0] : p.proposal_signatures) as any;
   const brand = await roofingBrand(p.company_id);
   const terms = p.terms ?? (await loadProposalSettings(p.company_id)).terms;
+  const custom = p.kind === "custom";
+  const doc = readDoc(p.doc);
   const content: ProposalContent = {
     number: p.number,
     brandName: brand.name,
     customerName: lead.name,
     address: lead.address,
-    scope: scopeLines(p.measurement as Record<string, number>),
+    scope: custom ? [] : scopeLines(p.measurement as Record<string, number>),
     options: (p.options as ProposalOption[]).map((o) => ({ ...o })),
     addons: p.addons as ProposalAddon[],
     terms,
+    ...(custom && {
+      custom: {
+        title: p.title ?? null,
+        choose: doc.choose,
+        showLinePrices: doc.showLinePrices,
+        sections: p.options as CustomSection[],
+        cosigner: doc.cosigner?.name ?? null,
+        attachments: doc.attachments.map(({ id, name, pages, sha256 }) => ({ id, name, pages, sha256 })),
+      },
+    }),
   };
   return {
     id: p.id,
     companyId: p.company_id,
     leadId: p.lead_id,
     status: p.status,
+    kind: custom ? "custom" : "roofing",
+    doc,
+    updatedAt: p.updated_at,
     token: p.public_token,
     storedHash: p.content_hash,
     sentAt: p.sent_at,
@@ -133,6 +154,8 @@ export async function loadFullProposal(by: { id: string } | { token: string }): 
           systemId: sig.system_id, option: sig.option, addons: sig.addons, totalCents: sig.total_cents,
           signerName: sig.signer_name, signaturePath: sig.signature_path, ip: sig.ip, userAgent: sig.user_agent,
           contentHash: sig.content_hash, signedAt: sig.signed_at,
+          cosignerName: sig.cosigner_name ?? null, cosignerSignaturePath: sig.cosigner_signature_path ?? null,
+          customerNotes: sig.customer_notes ?? null,
         }
       : null,
   };
@@ -146,4 +169,10 @@ export async function signatureDataUrl(path: string): Promise<string | null> {
   const { data } = await adminClient().storage.from("signatures").download(path);
   if (!data) return null;
   return `data:image/png;base64,${Buffer.from(await data.arrayBuffer()).toString("base64")}`;
+}
+
+/** One attached PDF's bytes, or null when it is gone. */
+export async function attachmentBytes(path: string): Promise<Uint8Array | null> {
+  const { data } = await adminClient().storage.from("proposal-files").download(path);
+  return data ? new Uint8Array(await data.arrayBuffer()) : null;
 }

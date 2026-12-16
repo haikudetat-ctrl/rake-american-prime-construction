@@ -3,12 +3,14 @@ import { notFound } from "next/navigation";
 import { overrideOptionPrice, reviseProposal, sendProposal } from "@/app/office/actions";
 import { Notice } from "@/app/office/_notice";
 import { MoneyForm } from "@/app/_ui/money-form";
+import { AttachmentList, SectionSheet, Sheet, SummaryRows } from "@/app/_proposal/paper";
 import { Submit } from "@/app/_ui/submit";
 import { requireStaff } from "@/lib/auth";
 import { formatDateTime } from "@/lib/dates";
 import type { CostLine } from "@/lib/estimate/price";
 import { formatCents } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
+import { readDoc, sendProblems, type CustomSection } from "@/lib/proposals/custom";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type Option = {
@@ -38,7 +40,7 @@ export default async function ProposalPage({ params, searchParams }: PageProps<"
   const supabase = await createSupabaseServerClient();
   const { data: proposal } = await supabase
     .from("proposals")
-    .select("*, leads(id, name, address, phone, email), proposal_signatures(signer_name, signed_at, total_cents, option, addons, ip)")
+    .select("*, leads(id, name, address, phone, email), proposal_signatures(signer_name, cosigner_name, customer_notes, signed_at, total_cents, option, addons, ip)")
     .eq("id", id)
     .maybeSingle();
   if (!proposal) notFound();
@@ -53,17 +55,24 @@ export default async function ProposalPage({ params, searchParams }: PageProps<"
   const addons = proposal.addons as Addon[];
   const warnings = proposal.warnings as string[];
   const draft = proposal.status === "draft";
+  // Built by hand: its options are sections of line items, shown as the homeowner reads them.
+  const custom = proposal.kind === "custom";
+  const sections = custom ? (proposal.options as CustomSection[]) : [];
+  const doc = readDoc(proposal.doc);
+  const problems = custom ? sendProblems(sections) : [];
+  const paperBrand = { name: "American Prime Construction", phone: null, email: null };
 
   return (
     <>
       <Notice searchParams={query} />
       <p className="text-sm"><Link className="underline" href={`/office/leads/${lead?.id}`}>← {lead?.name}</Link></p>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="page-title">Estimate #{proposal.number}</h1>
+        <h1 className="page-title">{custom ? `Proposal #${proposal.number}` : `Estimate #${proposal.number}`}</h1>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <span className="pill">{proposal.status}</span>
           <a className="btn-secondary" href={`/office/proposals/${proposal.id}/pdf`} target="_blank" rel="noreferrer">PDF</a>
-          {draft && (
+          {draft && custom && <Link className="btn-secondary" href={`/office/proposals/${proposal.id}/edit`}>Edit proposal</Link>}
+          {draft && !custom && (
             <Link className="btn-secondary" href={`/office/leads/${lead?.id}/estimate?p=${proposal.id}&m=${proposal.measurement_id}`}>
               Change and re-price
             </Link>
@@ -77,7 +86,7 @@ export default async function ProposalPage({ params, searchParams }: PageProps<"
         </div>
       </div>
       <p className="text-sm text-muted">
-        {lead?.address} · {proposal.measurement.squares} squares at {proposal.measurement.pitch}/12 · updated {formatDateTime(proposal.updated_at)}
+        {lead?.address} · {custom ? proposal.title ?? "Built by hand" : `${proposal.measurement.squares} squares at ${proposal.measurement.pitch}/12`} · updated {formatDateTime(proposal.updated_at)}
         {costs && ` · price list v${costs.catalogVersion}`}
       </p>
       {proposal.needs_confirmation && (
@@ -88,9 +97,10 @@ export default async function ProposalPage({ params, searchParams }: PageProps<"
       {signature && (
         <section className="card border-ok/40 bg-ok/10 text-sm">
           <p className="font-semibold">
-            Signed by {signature.signer_name} on {formatDateTime(signature.signed_at)}: {signature.option.name}
+            Signed by {signature.signer_name}{signature.cosigner_name && ` and ${signature.cosigner_name}`} on {formatDateTime(signature.signed_at)}: {signature.option.name}
             {signature.addons.length > 0 && ` + ${signature.addons.map((a: { name: string }) => a.name).join(", ")}`}, total {formatCents(signature.total_cents)}.
           </p>
+          {signature.customer_notes && <p className="whitespace-pre-line">Their note: {signature.customer_notes}</p>}
           <p className="text-xs text-muted">From IP {signature.ip ?? "unknown"}. The signed agreement is the PDF above. <Link className="underline" href="/office/jobs">Schedule the job</Link></p>
         </section>
       )}
@@ -104,14 +114,19 @@ export default async function ProposalPage({ params, searchParams }: PageProps<"
           <p className="mt-2 flex flex-wrap items-center gap-3">
             <a className="btn" href={`/p/${proposal.public_token}`} target="_blank" rel="noreferrer">Sign in person</a>
             <span className="text-xs text-muted">
-              Opens the homeowner&apos;s signing page on this device. Hand it over: they pick an option and sign.
+              Opens the homeowner&apos;s signing page on this device. Hand it over: they {custom ? "review it" : "pick an option"} and sign.
               {lead?.email ? ` Their signed copy goes to ${lead.email}.` : " No email on file, so download the signed PDF and give them a copy; the three days to cancel run from when they get it."}
             </span>
           </p>
         </section>
       )}
       {proposal.status === "void" && <p className="card text-sm text-muted">Replaced: {proposal.void_reason}.</p>}
-      {draft && (
+      {draft && problems.length > 0 && (
+        <ul className="card list-disc space-y-1 border-warn/40 bg-warn-soft pl-8 text-sm text-warn">
+          {problems.map((problem) => <li key={problem}>{problem}</li>)}
+        </ul>
+      )}
+      {draft && problems.length === 0 && (
         <MoneyForm action={sendProposal} recheckHref={`/office/proposals/${proposal.id}`} className="card flex flex-wrap items-center gap-4 text-sm">
           <input type="hidden" name="proposalId" value={proposal.id} />
           <span className="font-semibold">Send to {lead?.name}</span>
@@ -130,7 +145,22 @@ export default async function ProposalPage({ params, searchParams }: PageProps<"
         <ul className="card list-disc space-y-1 pl-8 text-sm text-warn">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
       )}
 
-      <div className="grid gap-3 md:grid-cols-3">
+      {custom && (
+        <div className="mx-auto w-full max-w-[816px] space-y-5">
+          {sections.map((section) => <SectionSheet key={section.systemId} section={section} showLinePrices brand={paperBrand} />)}
+          <Sheet className="p-8 sm:p-12">
+            <h2 className="mb-4 text-xl font-bold tracking-tight">Summary</h2>
+            <SummaryRows sections={sections} choose={doc.choose} />
+            <p className="mt-4 text-xs text-[#64706c]">
+              {doc.showLinePrices ? "The homeowner sees each line's price." : "The homeowner sees each option's subtotal, not each line's price."}
+              {doc.cosigner && ` Co-signer: ${doc.cosigner.name}.`}
+            </p>
+          </Sheet>
+          <AttachmentList attachments={doc.attachments} hrefFor={(fileId) => `/office/proposals/${proposal.id}/file/${fileId}`} />
+        </div>
+      )}
+
+      <div className={custom ? "hidden" : "grid gap-3 md:grid-cols-3"}>
         {options.map((o) => {
           const cost = costs?.options.find((c) => c.systemId === o.systemId);
           const price = o.overrideCents ?? o.priceCents;

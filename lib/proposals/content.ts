@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import type { CustomSection } from "@/lib/proposals/custom";
 
 // What a homeowner sees on a proposal, and the fingerprint that proves which
 // version they signed. Pure, for tests.
@@ -23,6 +24,19 @@ export type ProposalContent = {
   options: ProposalOption[];
   addons: ProposalAddon[];
   terms: string;
+  /** Set on a proposal built by hand: its sections replace the roofing options. */
+  custom?: CustomContent;
+};
+
+export type CustomContent = {
+  title: string | null;
+  choose: "all" | "one";
+  showLinePrices: boolean;
+  sections: CustomSection[];
+  /** The second person who must sign, when there is one. */
+  cosigner: string | null;
+  /** Attached PDFs, by the fingerprint of their bytes. */
+  attachments: { id: string; name: string; pages: number | null; sha256: string }[];
 };
 
 /** The price the homeowner sees for an option: the owner's price if set, else the calculated one. */
@@ -52,6 +66,20 @@ export function contentHash(c: ProposalContent): string {
     options: c.options.map((o) => [o.systemId, o.name, o.brand, o.tierLabel, o.warranty, optionPrice(o)]),
     addons: c.addons.map((a) => [a.addonId, a.name, a.qty, a.unitLabel, a.priceCents]),
     terms: c.terms,
+    // Only present on proposals built by hand, so roofing fingerprints are unchanged.
+    ...(c.custom && {
+      custom: [
+        c.custom.title,
+        c.custom.choose,
+        c.custom.showLinePrices,
+        c.custom.sections.map((s) => [
+          s.systemId, s.name, s.summary, s.warranty, s.priceCents,
+          s.items.map((i) => [i.id, i.kind, i.name, i.description, i.qty, i.unit, i.unitCents, i.totalCents]),
+        ]),
+        c.custom.cosigner,
+        c.custom.attachments.map((a) => [a.name, a.sha256]),
+      ],
+    }),
   };
   return createHash("sha256").update(JSON.stringify(stable)).digest("hex");
 }
