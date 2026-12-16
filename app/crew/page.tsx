@@ -13,7 +13,8 @@ type CrewJob = {
   customer_phone: string | null;
   address: string | null;
   system_name: string;
-  scope: { measurement: Record<string, number>; addons: { name: string; qty: number; unit: string }[] };
+  /** `items` is set on jobs from a hand-built proposal: what is being done, in place of roof measurements. */
+  scope: { measurement: Record<string, number>; addons: { name: string; qty: number; unit: string }[]; items?: { name: string; qty: number; unit: string }[] };
   status: "scheduled" | "in_progress" | "done";
   install_date: string | null;
   notes: string | null;
@@ -69,9 +70,13 @@ export default async function CrewPage() {
                 {tr("crew.install")}: {j.install_date ? formatDate(j.install_date, dateLocale) : tr("crew.notScheduled")}
               </p>
               <p className="text-sm">{tr("crew.system")}: <strong>{j.system_name}</strong></p>
-              <p className="text-sm text-muted">
-                {tr("crew.scope")}: {m.squares} sq · {m.pitch}/12 · {m.layers} layer(s) · {m.deck_sheets ?? 0} deck · {m.pipe_boots ?? 0} boots
-              </p>
+              {j.scope.items?.length ? (
+                <p className="text-sm text-muted">{j.scope.items.map((item) => (item.qty && item.qty !== 1 ? `${item.name} (${item.qty} ${item.unit})` : item.name)).join(" · ")}</p>
+              ) : (
+                <p className="text-sm text-muted">
+                  {tr("crew.scope")}: {m.squares} sq · {m.pitch}/12 · {m.layers} layer(s) · {m.deck_sheets ?? 0} deck · {m.pipe_boots ?? 0} boots
+                </p>
+              )}
               {j.scope.addons?.length > 0 && (
                 <p className="text-sm">{tr("crew.addons")}: {j.scope.addons.map((a) => `${a.name} (${a.qty} ${a.unit})`).join(", ")}</p>
               )}

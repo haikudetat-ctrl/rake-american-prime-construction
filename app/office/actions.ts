@@ -11,6 +11,7 @@ import { parseRoofrText } from "@/lib/estimate/roofr";
 import { activeCatalog, MEASUREMENT_COLUMNS, priceAndSaveProposal } from "@/lib/estimate/server";
 import { officeLeadSchema, STAGE_LABEL, type Stage } from "@/lib/leads/schema";
 import { contentHash, newProposalToken } from "@/lib/proposals/content";
+import { sendProblems } from "@/lib/proposals/custom";
 import { composeTerms, missingNjFacts } from "@/lib/proposals/disclosures";
 import { contractorFacts, loadFullProposal } from "@/lib/proposals/server";
 import { zonedToUtc } from "@/lib/dates";
@@ -843,6 +844,12 @@ export async function sendProposal(form: FormData) {
   if (!visible) back("/office/leads", "Proposal not found.", "error");
   const p = await loadFullProposal({ id });
   if (!p) back(path, "Proposal not found.", "error");
+  // A hand-built proposal goes back to its builder with what is missing.
+  const custom = p.content.custom;
+  if (custom) {
+    const problems = sendProblems(custom.sections);
+    if (problems.length) back(path, problems[0], "error");
+  }
   const { settings, facts } = await contractorFacts(member.companyId, member.name || null);
   // A NJ home improvement contract has required contents; don't send one without them.
   if (settings.placeholder) back(path, "Replace the placeholder contract terms in Settings before sending proposals.", "error");
@@ -864,7 +871,7 @@ export async function sendProposal(form: FormData) {
   if (error) back(path, errorText(error), "error");
   const { drainOutbox } = await import("@/lib/outbox/drain");
   await drainOutbox(5).catch(() => null);
-  done(path, "Sent. The homeowner can open it, pick an option and sign on their phone.");
+  done(path, custom ? "Sent. The homeowner can open it, review it and sign on their phone." : "Sent. The homeowner can open it, pick an option and sign on their phone.");
 }
 
 export async function reviseProposal(form: FormData) {

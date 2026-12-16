@@ -23,6 +23,7 @@ app/office           owner/office: today, dumpster requests, roofing leads, subc
 app/office/subs      subcontract jobs: week board, close a job (crew split + contractor invoice), payroll, setup
 app/driver           driver run, English/Spanish
 app/crew             roofing crew jobs, English/Spanish (no prices)
+app/office/proposals proposal builder for work the price list can't price (docs/proposal-builder.md)
 app/p/[token]        homeowner proposal: review, choose, sign; signed PDF
 app/f/[token]        homeowner "how did we do?" → Google review link or owner follow-up
 app/r/[code]         a past customer's referral link: the friend's estimate request

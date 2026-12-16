@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Flash } from "@/app/_components/flash";
 import { signProposal } from "@/app/p/[token]/actions";
+import { CustomProposal } from "@/app/p/[token]/custom";
 import { SignForm } from "@/app/p/[token]/sign-form";
 import { formatDateTime } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
@@ -12,7 +13,7 @@ import { loadFullProposal, signatureDataUrl } from "@/lib/proposals/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { BrandBar } from "@/app/_components/brand";
 
-export const metadata: Metadata = { title: "Your roofing proposal", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Your proposal", robots: { index: false, follow: false } };
 
 export default async function ProposalPublicPage({ params, searchParams }: PageProps<"/p/[token]">) {
   const { token } = await params;
@@ -22,6 +23,10 @@ export default async function ProposalPublicPage({ params, searchParams }: PageP
   if (!p || p.status === "draft") notFound();
   const expired = p.status === "sent" && p.expiresAt !== null && new Date(p.expiresAt) < new Date();
   if (p.status === "sent" && !expired) await adminClient().rpc("record_proposal_view", { p_token: token });
+
+  if (p.content.custom) {
+    return <CustomProposal p={p} token={token} expired={expired} error={typeof query.error === "string" ? query.error : null} />;
+  }
 
   const { brand, content } = p;
   const terms = splitNotice(content.terms);

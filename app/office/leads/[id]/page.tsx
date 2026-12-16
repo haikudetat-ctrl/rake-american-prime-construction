@@ -49,7 +49,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/off
     supabase.from("phone_calls").select("id, status, direction, recording_url, recording_seconds, created_at").eq("lead_id", id),
     supabase.from("messages").select("id, direction, body, sent_by, created_at").eq("lead_id", id),
     supabase.from("measurements").select("id, source, squares, pitch, created_at").eq("lead_id", id).order("created_at", { ascending: false }).limit(5),
-    supabase.from("proposals").select("id, number, status, options, needs_confirmation, updated_at").eq("lead_id", id).order("created_at", { ascending: false }),
+    supabase.from("proposals").select("id, number, kind, status, options, needs_confirmation, updated_at").eq("lead_id", id).order("created_at", { ascending: false }),
     supabase.from("referrals").select("status, reward_cents, aftercare(customer_name, lead_id)").eq("lead_id", id).maybeSingle(),
     supabase.from("aftercare").select("job_id, customer_name, lead_id").neq("lead_id", id).order("customer_name").limit(500),
   ]);
@@ -164,6 +164,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/off
           {(measurements ?? []).length > 0 && (
             <Link className="btn" href={`/office/leads/${lead.id}/estimate?m=${measurements![0].id}`}>New estimate</Link>
           )}
+          <Link className={(measurements ?? []).length > 0 ? "btn-secondary" : "btn"} href={`/office/proposals?new=1&lead=${lead.id}`}>New proposal</Link>
         </div>
         {(measurements ?? []).length > 0 && (
           <ul className="text-sm">
@@ -181,7 +182,7 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/off
             <tbody>
               {proposals!.map((p) => (
                 <tr key={p.id}>
-                  <td><Link className="underline" href={`/office/proposals/${p.id}`}>#{p.number}</Link>
+                  <td><Link className="underline" href={p.kind === "custom" && p.status === "draft" ? `/office/proposals/${p.id}/edit` : `/office/proposals/${p.id}`}>#{p.number}</Link>
                     <div className="text-xs text-muted">{formatDateTime(p.updated_at)}</div></td>
                   <td>{(p.options as { name: string; priceCents: number; overrideCents?: number }[])
                     .map((o) => `${o.name} ${formatCents(o.overrideCents ?? o.priceCents)}`).join(" · ")}</td>

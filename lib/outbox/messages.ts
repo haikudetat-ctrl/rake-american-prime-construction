@@ -68,19 +68,24 @@ export function voicemailReceivedSms(
     : `Voicemail from ${who}, ${p.seconds}s. Listen: ${link}`;
 }
 
-export function proposalLinkSms(p: { name: string; link: string }, brand: Brand): string {
+/** `custom` marks a proposal built by hand, which may not be a roof at all. */
+export function proposalLinkSms(p: { name: string; link: string; custom?: boolean }, brand: Brand): string {
   const first = p.name.split(/\s+/)[0];
-  return `${brand.name}: hi ${first}, your roofing proposal is ready. Review the options and sign here: ${p.link} Reply STOP to opt out.`;
+  return p.custom
+    ? `${brand.name}: hi ${first}, your proposal is ready. Review it and sign here: ${p.link} Reply STOP to opt out.`
+    : `${brand.name}: hi ${first}, your roofing proposal is ready. Review the options and sign here: ${p.link} Reply STOP to opt out.`;
 }
 
-export function proposalLinkEmail(p: { name: string; link: string; number: number }, brand: Brand): { subject: string; text: string } {
+export function proposalLinkEmail(p: { name: string; link: string; number: number; custom?: boolean }, brand: Brand): { subject: string; text: string } {
   return {
-    subject: `Your roofing proposal #${p.number} from ${brand.name}`,
+    subject: `Your ${p.custom ? "" : "roofing "}proposal #${p.number} from ${brand.name}`,
     text: [
       `Hi ${p.name.split(/\s+/)[0]},`,
       "",
-      "Thanks for having us out. Your proposal is ready: it shows the options we talked about, with prices and warranties.",
-      "You can pick an option and sign right on your phone:",
+      p.custom
+        ? "Thanks for having us out. Your proposal is ready: it shows the work we talked about, what's included and the price."
+        : "Thanks for having us out. Your proposal is ready: it shows the options we talked about, with prices and warranties.",
+      p.custom ? "You can review it and sign right on your phone:" : "You can pick an option and sign right on your phone:",
       "",
       p.link,
       "",
@@ -91,9 +96,9 @@ export function proposalLinkEmail(p: { name: string; link: string; number: numbe
   };
 }
 
-export function proposalSignedEmail(p: { name: string; number: number; option: string; totalCents: number }, brand: Brand): { subject: string; text: string } {
+export function proposalSignedEmail(p: { name: string; number: number; option: string; totalCents: number; custom?: boolean }, brand: Brand): { subject: string; text: string } {
   return {
-    subject: `Signed: roofing agreement #${p.number} with ${brand.name}`,
+    subject: `Signed: ${p.custom ? "" : "roofing "}agreement #${p.number} with ${brand.name}`,
     text: [
       `Hi ${p.name.split(/\s+/)[0]},`,
       "",

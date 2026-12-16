@@ -42,7 +42,8 @@ describe('office workspace routes', () => {
   });
 
   it('maps proposal and rental details to their secondary context', () => {
-    expect(sectionActive('/office/proposals/abc', '/office/leads')).toBe(true);
+    expect(sectionActive('/office/proposals/abc', '/office/proposals')).toBe(true);
+    expect(sectionActive('/office/proposals/abc', '/office/leads')).toBe(false);
     expect(sectionActive('/office/rentals/abc', '/office/dumpsters')).toBe(true);
   });
 
