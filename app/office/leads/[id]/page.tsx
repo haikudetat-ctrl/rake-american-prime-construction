@@ -151,34 +151,14 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/off
       )}
 
       <section className="card space-y-3">
-        <h2 className="font-semibold">Measurements and estimates</h2>
-        <div className="flex flex-wrap items-end gap-3">
-          <form action={uploadRoofReport} className="flex flex-wrap items-end gap-2">
-            <input type="hidden" name="leadId" value={lead.id} />
-            <label className="label"><span>Roofr report (PDF)</span>
-              <input name="report" type="file" accept="application/pdf" required className="input" />
-            </label>
-            <button className="btn-secondary">Read report</button>
-          </form>
-          <Link className="btn-secondary" href={`/office/leads/${lead.id}/measure`}>Enter by hand</Link>
-          {(measurements ?? []).length > 0 && (
-            <Link className="btn" href={`/office/leads/${lead.id}/estimate?m=${measurements![0].id}`}>New estimate</Link>
-          )}
-          <Link className={(measurements ?? []).length > 0 ? "btn-secondary" : "btn"} href={`/office/proposals?new=1&lead=${lead.id}`}>New proposal</Link>
+        {/* One way in: New proposal asks whether to price a roof from measurements or write it by hand. */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-semibold">Proposals</h2>
+          <Link className="btn" href={`/office/proposals?new=1&lead=${lead.id}`}>New proposal</Link>
         </div>
-        {(measurements ?? []).length > 0 && (
-          <ul className="text-sm">
-            {measurements!.map((m) => (
-              <li key={m.id}>
-                {Number(m.squares)} squares at {Number(m.pitch)}/12 · {m.source === "roofr" ? "Roofr report" : "entered"} {formatDateTime(m.created_at)}{" "}
-                <Link className="underline" href={`/office/leads/${lead.id}/measure?m=${m.id}`}>edit</Link>
-              </li>
-            ))}
-          </ul>
-        )}
         {(proposals ?? []).length > 0 && (
           <table className="table text-sm">
-            <thead><tr><th>Estimate</th><th>Options</th><th>Status</th></tr></thead>
+            <thead><tr><th>Proposal</th><th>Options</th><th>Status</th></tr></thead>
             <tbody>
               {proposals!.map((p) => (
                 <tr key={p.id}>
@@ -192,6 +172,35 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/off
             </tbody>
           </table>
         )}
+        {(proposals ?? []).length === 0 && <p className="text-sm text-muted">Nothing drafted for this lead yet.</p>}
+
+        <div className="space-y-3 rounded-row bg-sunken/60 p-3 sm:p-4">
+          <h3 className="text-sm font-semibold">Roof measurements</h3>
+          <div className="flex flex-wrap items-end gap-3">
+            <form action={uploadRoofReport} className="flex flex-wrap items-end gap-2">
+              <input type="hidden" name="leadId" value={lead.id} />
+              <label className="label"><span>Roofr report (PDF)</span>
+                <input name="report" type="file" accept="application/pdf" required className="input" />
+              </label>
+              <button className="btn-secondary">Read report</button>
+            </form>
+            <Link className="btn-secondary" href={`/office/leads/${lead.id}/measure`}>Enter by hand</Link>
+          </div>
+          {(measurements ?? []).length > 0 ? (
+            <ul className="space-y-1 text-sm">
+              {measurements!.map((m) => (
+                <li key={m.id}>
+                  {Number(m.squares)} squares at {Number(m.pitch)}/12 · {m.source === "roofr" ? "Roofr report" : "entered"} {formatDateTime(m.created_at)}{" "}
+                  <Link className="underline" href={`/office/leads/${lead.id}/measure?m=${m.id}`}>edit</Link>
+                  {" · "}
+                  <Link className="underline" href={`/office/leads/${lead.id}/estimate?m=${m.id}`}>price by the square</Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-muted">Only needed for a roof priced by the square. Everything else starts from New proposal.</p>
+          )}
+        </div>
       </section>
 
       <section className="card space-y-3">

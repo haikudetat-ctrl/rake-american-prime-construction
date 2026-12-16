@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { RichText } from "@/app/_proposal/paper";
 import { formatCents } from "@/lib/money";
 import { LIMITS, plainText } from "@/lib/proposals/custom";
-import { saveLibraryItem, type SavedItem } from "./actions";
+import { saveLibraryItem, type PriceListItem, type SavedItem } from "./actions";
 import { Ico } from "./_icons";
 import { blankRow, htmlToMarkup, moved, rowCents, rowTotal, secTotal, type Row, type Sec } from "./_model";
 
@@ -13,10 +13,12 @@ import { blankRow, htmlToMarkup, moved, rowCents, rowTotal, secTotal, type Row, 
  * a new one, write what the homeowner will read, set quantity and price.
  * Works on its own copy; Save hands it back, Cancel throws it away.
  */
-export function LineEditor({ section, address, library, onLibrary, focusRowId, onSave, onClose }: {
+export function LineEditor({ section, address, library, priceLists, onLibrary, focusRowId, onSave, onClose }: {
   section: Sec;
   address: string | null;
   library: SavedItem[];
+  /** Rates from the contractor and dumpster price lists, offered under the saved items. */
+  priceLists: PriceListItem[];
   onLibrary: (item: SavedItem) => void;
   /** Row to open on, when the editor was opened from a line on the page. */
   focusRowId: string | null;
@@ -116,7 +118,10 @@ export function LineEditor({ section, address, library, onLibrary, focusRowId, o
                         className="min-h-11 w-full rounded-row border border-transparent bg-sunken/70 px-3 text-xs font-bold tracking-widest text-accent uppercase outline-none focus:border-accent lg:col-span-6" />
                     ) : (
                       <>
-                        <ItemName row={row} library={library} onPick={(item) => patch(row.id, { name: item.name, description: item.description, unit: item.unit, price: item.unitCents ? (item.unitCents / 100).toFixed(2) : row.price })}
+                        <ItemName row={row} library={library} priceLists={priceLists}
+                          onPick={(item) => patch(row.id, { name: item.name, description: item.description, unit: item.unit, price: item.unitCents ? (item.unitCents / 100).toFixed(2) : row.price })}
+                          // A price list has no homeowner wording, so the description already written stays.
+                          onPickPrice={(item) => patch(row.id, { name: item.name, unit: item.unit, price: (item.unitCents / 100).toFixed(2) })}
                           onChange={(value) => patch(row.id, { name: value })} />
                         <div className="relative col-span-3 lg:col-span-1">
                           <button type="button" onClick={() => setDescribing(describing === row.id ? null : row.id)}
@@ -169,7 +174,10 @@ export function LineEditor({ section, address, library, onLibrary, focusRowId, o
             </div>
           </div>
           <datalist id="proposal-units">{["each", "sq", "ft", "sq ft", "hour", "day", "window", "sheet"].map((u) => <option key={u} value={u} />)}</datalist>
-          <p className="mt-3 text-xs text-muted">Tip: paste from ChatGPT or Word straight into a description. Bullets, numbering and bold come across.</p>
+          <p className="mt-3 text-xs text-muted">
+            Tip: paste from ChatGPT or Word straight into a description. Bullets, numbering and bold come across.
+            {priceLists.length > 0 && " Lines picked from a price list come in at that list's rate; change the price to what this customer pays."}
+          </p>
         </div>
       </div>
 
@@ -196,18 +204,34 @@ function Field({ label, className = "", children }: { label: string; className?:
   );
 }
 
-/** The name cell: type to filter the saved items, pick one, or keep what was typed as a new line. */
-function ItemName({ row, library, onPick, onChange }: { row: Row; library: SavedItem[]; onPick: (item: SavedItem) => void; onChange: (value: string) => void }) {
+type Choice = { key: string; label: string; cents: number; unit: string; group: string | null; pick: () => void };
+
+/**
+ * The name cell: type to filter, then pick a saved item, a line from one of
+ * the price lists (contractor rates, the dumpster list), or keep what was
+ * typed as a new line.
+ */
+function ItemName({ row, library, priceLists, onPick, onPickPrice, onChange }: {
+  row: Row; library: SavedItem[]; priceLists: PriceListItem[];
+  onPick: (item: SavedItem) => void; onPickPrice: (item: PriceListItem) => void; onChange: (value: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const listId = useId();
-  const matches = useMemo(() => {
-    const q = row.name.trim().toLowerCase();
-    const hits = q ? library.filter((i) => i.name.toLowerCase().includes(q)) : library;
-    return hits.slice(0, 8);
-  }, [library, row.name]);
-  const typedIsNew = row.name.trim() !== "" && !library.some((i) => i.name.toLowerCase() === row.name.trim().toLowerCase());
-  const count = matches.length + (typedIsNew ? 1 : 0);
+  const typed = row.name.trim().toLowerCase();
+  const choices = useMemo<Choice[]>(() => {
+    const has = (name: string) => !typed || name.toLowerCase().includes(typed);
+    const saved = library.filter((i) => has(i.name)).slice(0, 6)
+      .map((i) => ({ key: `saved:${i.id}`, label: i.name, cents: i.unitCents, unit: i.unit, group: null, pick: () => onPick(i) }));
+    const listed = priceLists.filter((i) => has(i.name) || (typed !== "" && i.group.toLowerCase().includes(typed))).slice(0, typed ? 10 : 6)
+      .map((i) => ({ key: i.id, label: i.name, cents: i.unitCents, unit: i.unit, group: i.group, pick: () => onPickPrice(i) }));
+    return [...saved, ...listed];
+    // onPick and onPickPrice are remade on every render of the row; the lists and the typed text are what matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [library, priceLists, typed]);
+  const typedIsNew = typed !== "" && !library.some((i) => i.name.toLowerCase() === typed) && !priceLists.some((i) => i.name.toLowerCase() === typed);
+  const count = choices.length + (typedIsNew ? 1 : 0);
+  const firstListed = choices.findIndex((c) => c.group !== null);
 
   return (
     <div className="relative col-span-1">
@@ -220,25 +244,33 @@ function ItemName({ row, library, onPick, onChange }: { row: Row; library: Saved
           if (!open || count === 0) return;
           if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => (a + 1) % count); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => (a - 1 + count) % count); }
-          else if (e.key === "Enter") { e.preventDefault(); if (active < matches.length) onPick(matches[active]); setOpen(false); }
+          else if (e.key === "Enter") { e.preventDefault(); choices[active]?.pick(); setOpen(false); }
           else if (e.key === "Escape") setOpen(false);
         }}
         className="cell font-medium" />
       {open && count > 0 && (
-        <ul id={listId} role="listbox" className="absolute top-full left-0 z-20 mt-1 max-h-72 w-[min(22rem,80vw)] overflow-auto rounded-row border border-border bg-surface py-1 shadow-[0_12px_32px_-8px_rgba(24,38,35,0.25)]">
-          {matches.map((item, i) => (
-            <li key={item.id} role="option" aria-selected={active === i}
+        <ul id={listId} role="listbox" className="absolute top-full left-0 z-20 mt-1 max-h-80 w-[min(26rem,84vw)] overflow-auto rounded-row border border-border bg-surface py-1 shadow-[0_12px_32px_-8px_rgba(24,38,35,0.25)]">
+          {choices.map((choice, i) => (
+            <li key={choice.key} role="option" aria-selected={active === i}
               // mousedown, not click: the input's blur would close the list first.
-              onMouseDown={(e) => { e.preventDefault(); onPick(item); setOpen(false); }}
+              onMouseDown={(e) => { e.preventDefault(); choice.pick(); setOpen(false); }}
               onMouseEnter={() => setActive(i)}
-              className={`flex cursor-pointer items-baseline justify-between gap-3 px-3 py-2 text-sm ${active === i ? "bg-sunken" : ""}`}>
-              <span className="truncate">{item.name}</span>
-              {item.unitCents > 0 && <span className="shrink-0 text-xs text-muted tabular-nums">{formatCents(item.unitCents)}</span>}
+              className={`cursor-pointer px-3 py-2 text-sm ${active === i ? "bg-sunken" : ""} ${i === firstListed ? "border-t border-border/70" : ""}`}>
+              {i === firstListed && <span className="mb-1 block text-[10px] font-semibold tracking-widest text-muted uppercase">From your price lists</span>}
+              <span className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block truncate">{choice.label}</span>
+                  {choice.group && <span className="block truncate text-[11px] text-muted">{choice.group}</span>}
+                </span>
+                {choice.cents > 0 && (
+                  <span className="shrink-0 text-xs text-muted tabular-nums">{formatCents(choice.cents)}{choice.group ? ` / ${choice.unit}` : ""}</span>
+                )}
+              </span>
             </li>
           ))}
           {typedIsNew && (
-            <li role="option" aria-selected={active === matches.length} onMouseDown={(e) => { e.preventDefault(); setOpen(false); }} onMouseEnter={() => setActive(matches.length)}
-              className={`cursor-pointer border-t border-border/70 px-3 py-2 text-sm ${active === matches.length ? "bg-sunken" : ""}`}>
+            <li role="option" aria-selected={active === choices.length} onMouseDown={(e) => { e.preventDefault(); setOpen(false); }} onMouseEnter={() => setActive(choices.length)}
+              className={`cursor-pointer border-t border-border/70 px-3 py-2 text-sm ${active === choices.length ? "bg-sunken" : ""}`}>
               Add new item: <span className="font-semibold">{row.name.trim()}</span>
             </li>
           )}

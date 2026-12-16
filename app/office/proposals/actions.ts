@@ -118,6 +118,8 @@ export async function saveCustomDraft(proposalId: string, input: Draft): Promise
 }
 
 export type SavedItem = { id: string; name: string; description: string; unit: string; unitCents: number };
+/** A line from a price list Rake already keeps (a contractor's rates, the dumpster list), offered in the line table. */
+export type PriceListItem = { id: string; group: string; name: string; unit: string; unitCents: number };
 
 /** Keeps a line for next time. Saving the same name again updates it. */
 export async function saveLibraryItem(item: Omit<SavedItem, "id">): Promise<{ ok: true; item: SavedItem } | { ok: false; error: string }> {
