@@ -13,11 +13,11 @@
  */
 export const LEGAL = {
   /** The number customers get texts from (the business's own Twilio number once A2P is approved). */
-  textingNumber: "[BUSINESS TEXTING NUMBER]",
+  textingNumber: "(609) 451-2060",
   /** How long a request that never became a job is kept before it is deleted. */
-  unconvertedLeadRetention: "[e.g. 24 months]",
+  unconvertedLeadRetention: "24 months",
   /** Date the current versions take effect. Change it whenever either page changes in substance. */
-  effectiveDate: "[EFFECTIVE DATE]",
+  effectiveDate: "December 28, 2026",
 } as const;
 
 export function unfilledLegalFields(): string[] {

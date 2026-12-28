@@ -41,7 +41,7 @@ export default async function Terms() {
         contract. Roofing and other home improvement work is done only under a written proposal that you sign, which states the scope,
         price, warranty and your cancellation rights under New Jersey law; that proposal is the agreement for the work and controls if it
         differs from anything on this site. Dumpster rentals are confirmed with you before delivery, with the price, dates and any
-        rules for what can go in the dumpster [CONFIRM: link or attach the DropWise rental terms, if any].
+        rules for what can go in the dumpster.
       </p>
       <p>{COMPANY_NAME} is a registered New Jersey Home Improvement Contractor, #{HIC_NUMBER}.</p>
 
