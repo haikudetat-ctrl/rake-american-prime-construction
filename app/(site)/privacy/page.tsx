@@ -86,7 +86,6 @@ export default async function PrivacyPolicy() {
       <ul>
         <li><strong>Service providers that run our systems for us:</strong> website hosting (Vercel), our database and file storage (Supabase), calling and texting (Twilio), email delivery (Resend), address lookup (Google Maps), our work calendar (Google Calendar), accounting and invoicing (QuickBooks), and 2Stack Systems, which builds and operates our job management software. They may use your information only to provide their service to us.</li>
         <li><strong>The crews who do the work:</strong> the job address, contact details and job notes they need, including subcontracted crews.</li>
-        <li><strong>[CONFIRM OR DELETE] Manufacturers:</strong> if your roof carries a manufacturer warranty, what the manufacturer needs to register it.</li>
         <li><strong>When the law requires it,</strong> or to protect our rights, our customers or the public, and to a buyer if the business is sold.</li>
       </ul>
 
