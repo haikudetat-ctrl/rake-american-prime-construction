@@ -13,7 +13,7 @@ import { Describe, LineEditor } from "./_line-editor";
 import { blankSection, moved, secTotal, toDraft, toSection, type Sec, type Work } from "./_model";
 
 type Shown = { id: string; name: string; pages: number | null; bytes: number };
-type Lead = { id: string; name: string; phone: string | null; phoneLabel: string | null; email: string | null; address: string | null };
+type Lead = { id: string; name: string; phone: string | null; phoneLabel: string | null; canText: boolean; email: string | null; address: string | null };
 
 const ZOOMS = [0.75, 0.9, 1, 1.1, 1.25];
 
@@ -626,9 +626,9 @@ function SendPanel({ proposalId, lead, problems, total, beforeSend, onClose }: {
             <input type="checkbox" name="byEmail" defaultChecked={Boolean(lead.email)} disabled={!lead.email} className="size-4" />
             <span className="min-w-0 truncate">Email {lead.email ?? "(none on file)"}</span>
           </label>
-          <label className={`flex min-h-11 items-center gap-2.5 rounded-row border border-border px-3 text-sm ${lead.phone ? "" : "opacity-50"}`}>
-            <input type="checkbox" name="byText" defaultChecked={Boolean(lead.phone) && !lead.email} disabled={!lead.phone} className="size-4" />
-            <span className="min-w-0 truncate">Text {lead.phoneLabel ?? "(none on file)"}</span>
+          <label className={`flex min-h-11 items-center gap-2.5 rounded-row border border-border px-3 text-sm ${lead.canText ? "" : "opacity-50"}`}>
+            <input type="checkbox" name="byText" defaultChecked={lead.canText && !lead.email} disabled={!lead.canText} className="size-4" />
+            <span className="min-w-0 truncate">Text {lead.phoneLabel ? `${lead.phoneLabel}${lead.canText ? "" : " (hasn't agreed to texts)"}` : "(none on file)"}</span>
           </label>
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           <button disabled={busy} className="btn w-full">{busy ? "Sending…" : "Send proposal"}</button>

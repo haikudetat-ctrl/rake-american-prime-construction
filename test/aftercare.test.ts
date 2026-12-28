@@ -3,10 +3,11 @@ import {
   aftercareWarrantyEmail,
   aftercareWarrantySms,
   feedbackFollowupSms,
+  feedbackRequestEmail,
   feedbackRequestSms,
-  referralEarnedSms,
-  referralInviteSms,
-  referralPaidSms,
+  referralEarnedEmail,
+  referralInviteEmail,
+  referralPaidEmail,
   rewardOwedSms,
 } from "@/lib/outbox/messages";
 
@@ -24,15 +25,26 @@ describe("aftercare messages", () => {
   it("asks how we did, then invites referrals with the reward", () => {
     expect(feedbackRequestSms({ name: "Pat", link: "https://app/f/x" }, brand))
       .toBe("American Prime Construction: hi Pat, how did we do on your roof? One tap to tell us: https://app/f/x");
-    expect(referralInviteSms({ name: "Pat", link: "https://app/r/ABCD2345", rewardCents: 15000 }, brand))
-      .toContain("you get $150.00: https://app/r/ABCD2345");
+    expect(feedbackRequestEmail({ name: "Pat Homeowner", link: "https://app/f/x" }, brand).text).toContain("Hi Pat,");
+  });
+
+  it("invites referrals by email, with the reward, the postal address and an unsubscribe link", () => {
+    const invite = referralInviteEmail(
+      { name: "Pat", link: "https://app/r/ABCD2345", rewardCents: 25000, unsubscribe: "https://app/f/x/stop" },
+      { ...brand, address: "1 Main St, Hammonton, NJ 08037" },
+    );
+    expect(invite.subject).toContain("$250.00");
+    expect(invite.text).toContain("Your link: https://app/r/ABCD2345");
+    expect(invite.text).toContain("1 Main St, Hammonton, NJ 08037");
+    expect(invite.text).toContain("To stop referral emails: https://app/f/x/stop");
+    expect(invite.text).not.toContain("\n\n\n");
   });
 
   it("thanks the referrer when earned and when paid", () => {
-    expect(referralEarnedSms({ name: "Pat", friend: "Sam Lee", rewardCents: 10000 }, brand))
-      .toBe("American Prime Construction: Pat, Sam's new roof is done, so you've earned $100.00. We'll send it shortly. Thank you!");
-    expect(referralPaidSms({ name: "Pat", friend: "Sam Lee", rewardCents: 10000, method: "gift_card" }, brand))
-      .toBe("American Prime Construction: your $100.00 referral reward was sent as a gift card. Thanks for sending Sam our way!");
+    expect(referralEarnedEmail({ name: "Pat", friend: "Sam Lee", rewardCents: 10000 }, brand).text)
+      .toContain("Sam's new roof is done, so you've earned $100.00.");
+    expect(referralPaidEmail({ name: "Pat", friend: "Sam Lee", rewardCents: 10000, method: "gift_card" }, brand).text)
+      .toContain("Your $100.00 referral reward was sent as a gift card.");
   });
 
   it("alerts the owner", () => {

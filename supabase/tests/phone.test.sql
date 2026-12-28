@@ -1,7 +1,7 @@
 -- Business phone: calls, voicemail, texts, opt-outs, and who can see them.
 begin;
 \ir support/fixtures.sql
-select plan(20);
+select plan(21);
 
 insert into public.customers (id, company_id, name, phone)
 select '00000000-0000-0000-0000-0000000000c1', id, 'Shore Roofing', '+16095550111'
@@ -43,6 +43,8 @@ select is((select count(*)::int from public.messages where direction = 'in' and 
 select public.mark_thread_read('+16095550100');
 select lives_ok($$ select public.send_text('+16095550100', 'Yes! We''ll call you at 3.') $$, 'office replies');
 select throws_ok($$ select public.send_text('5550100', 'hi') $$, 'P0001', 'not a US mobile number', 'bad numbers refused');
+select throws_ok($$ select public.send_text('+16095550177', 'hi') $$, 'P0001',
+  'this number hasn''t agreed to texts: call or email them, or wait for them to text us', 'no cold texts to a number that never agreed');
 reset role;
 select is((select count(*)::int from public.messages where phone = '+16095550100' and direction = 'in' and read_at is null), 0,
   'thread marked read');

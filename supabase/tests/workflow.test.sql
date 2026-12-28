@@ -9,7 +9,7 @@ select tests.act_as_service();
 select public.submit_rental_request(
   'dumpster', 'Pat Roofer', 'Shore Roofing', '+15551110000', 'billing@shore.example',
   '12 Ocean Ave, Ventnor City, NJ', 'Ventnor City', 39.34, -74.48, null,
-  (now() at time zone 'America/New_York')::date + 1, 20, 'Back driveway', 'hash-1'
+  (now() at time zone 'America/New_York')::date + 1, 20, 'Back driveway', 'hash-1', 'Text me about this rental.'
 ) as request_id \gset
 reset role;
 

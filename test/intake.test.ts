@@ -28,6 +28,10 @@ describe("rental request schema", () => {
 
   it("allows email to be left blank", () => {
     expect(rentalRequestSchema.parse({ ...valid, email: "" }).email).toBeUndefined();
+    // The texting box starts empty; only a tick ("on") counts.
+    expect(rentalRequestSchema.parse(valid).consent).toBeUndefined();
+    expect(rentalRequestSchema.parse({ ...valid, consent: "on" }).consent).toBe("on");
+    expect(rentalRequestSchema.safeParse({ ...valid, consent: "yes" }).success).toBe(false);
   });
 
   it("rejects a bad phone or email", () => {

@@ -18,6 +18,8 @@ export async function sendEmail(input: {
   subject: string;
   text: string;
   attachments?: EmailAttachment[];
+  /** Extra headers, e.g. List-Unsubscribe on marketing email. */
+  headers?: Record<string, string>;
 }): Promise<{ id: string }> {
   let response: Response;
   try {
@@ -31,6 +33,7 @@ export async function sendEmail(input: {
         subject: input.subject,
         text: input.text,
         attachments: input.attachments?.map((a) => ({ filename: a.filename, content: a.content.toString("base64") })),
+        headers: input.headers,
       }),
       signal: AbortSignal.timeout(15_000),
       cache: "no-store",

@@ -147,19 +147,76 @@ export function feedbackRequestSms(p: { name: string; link: string }, brand: Bra
   return `${brand.name}: hi ${firstName(p.name)}, how did we do on your roof? One tap to tell us: ${p.link}`;
 }
 
-export function referralInviteSms(p: { name: string; link: string; rewardCents: number }, brand: Brand): string {
-  return `${brand.name}: thanks again, ${firstName(p.name)}! Know someone who needs a roof? Send them your link. When their roof is done and paid, you get ${formatCents(p.rewardCents)}: ${p.link}`;
+export function feedbackRequestEmail(p: { name: string; link: string }, brand: Brand): { subject: string; text: string } {
+  return {
+    subject: `How did we do on your roof? From ${brand.name}`,
+    text: [
+      `Hi ${firstName(p.name)},`,
+      "",
+      `Thank you again for choosing ${brand.name}. How did we do on your roof? One tap tells us:`,
+      p.link,
+      "",
+      brand.name,
+    ].join("\n"),
+  };
 }
 
-export function referralEarnedSms(p: { name: string; friend: string; rewardCents: number }, brand: Brand): string {
-  return `${brand.name}: ${firstName(p.name)}, ${firstName(p.friend)}'s new roof is done, so you've earned ${formatCents(p.rewardCents)}. We'll send it shortly. Thank you!`;
+/**
+ * The referral program goes by email, never by text (Dec 28): it is an offer,
+ * and texting consent covers only the request and the job. As a commercial
+ * email it carries the business's postal address and an unsubscribe link.
+ */
+export function referralInviteEmail(
+  p: { name: string; link: string; rewardCents: number; unsubscribe: string },
+  brand: Brand & { address: string | null },
+): { subject: string; text: string } {
+  const contact = "Questions? Reply to this email" + (brand.phone ? ` or call ${formatPhone(brand.phone)}.` : ".");
+  return {
+    subject: `Know someone who needs a roof? ${formatCents(p.rewardCents)} from ${brand.name}`,
+    text: [
+      `Hi ${firstName(p.name)},`,
+      "",
+      `Thanks again for choosing ${brand.name}. If you know someone who needs a roof, send them your personal link. When their roof is done and paid in full, we'll send you ${formatCents(p.rewardCents)} as a thank-you.`,
+      "",
+      `Your link: ${p.link}`,
+      "",
+      contact,
+      "",
+      brand.name,
+      brand.address ?? "",
+      "",
+      `You're getting this because we did your roof. To stop referral emails: ${p.unsubscribe}`,
+    ].filter((line, i, all) => !(line === "" && all[i - 1] === "")).join("\n"),
+  };
+}
+
+export function referralEarnedEmail(p: { name: string; friend: string; rewardCents: number }, brand: Brand): { subject: string; text: string } {
+  return {
+    subject: `You've earned your ${formatCents(p.rewardCents)} referral reward`,
+    text: [
+      `Hi ${firstName(p.name)},`,
+      "",
+      `${firstName(p.friend)}'s new roof is done, so you've earned ${formatCents(p.rewardCents)}. We'll send it shortly. Thank you for sending them our way!`,
+      "",
+      brand.name,
+    ].join("\n"),
+  };
 }
 
 const PAID_BY: Record<string, string> = { gift_card: "as a gift card", bank: "by bank transfer", check: "by check", other: "" };
 
-export function referralPaidSms(p: { name: string; friend: string; rewardCents: number; method: string }, brand: Brand): string {
+export function referralPaidEmail(p: { name: string; friend: string; rewardCents: number; method: string }, brand: Brand): { subject: string; text: string } {
   const how = PAID_BY[p.method] ? ` ${PAID_BY[p.method]}` : "";
-  return `${brand.name}: your ${formatCents(p.rewardCents)} referral reward was sent${how}. Thanks for sending ${firstName(p.friend)} our way!`;
+  return {
+    subject: `Your ${formatCents(p.rewardCents)} referral reward was sent`,
+    text: [
+      `Hi ${firstName(p.name)},`,
+      "",
+      `Your ${formatCents(p.rewardCents)} referral reward was sent${how}. Thanks again for sending ${firstName(p.friend)} our way!`,
+      "",
+      brand.name,
+    ].join("\n"),
+  };
 }
 
 export function feedbackFollowupSms(p: { name: string; rating: string; comment: string; jobId: string }, appUrl: string): string {

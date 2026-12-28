@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { resolveAddress } from "@/lib/intake/address";
-import { failedFields, formFields, isTooFast, rentalRequestSchema } from "@/lib/intake/schema";
+import { failedFields, formFields, isTooFast, RENTAL_TEXT_CONSENT, rentalRequestSchema } from "@/lib/intake/schema";
 import { issueFormToken, readFormToken } from "@/lib/intake/token";
 import { adminClient } from "@/lib/supabase/admin";
 
@@ -84,6 +84,7 @@ export async function submitRentalRequest(slug: string, form: FormData, clientIp
     p_size_yards: input.sizeYards ?? null,
     p_notes: input.notes ?? null,
     p_submitter_hash: submitterHash,
+    p_text_consent: input.consent ? RENTAL_TEXT_CONSENT : null,
   });
   if (!error) return { ok: true };
   if (error.hint === "rate_limited") return { ok: false, error: "rate_limited" };
