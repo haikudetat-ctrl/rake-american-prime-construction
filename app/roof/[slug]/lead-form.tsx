@@ -5,7 +5,7 @@ import { Flash } from "@/app/_components/flash";
 import { useIntakeSubmit } from "@/app/_components/use-intake-submit";
 import { shrinkPhoto } from "@/lib/images/shrink";
 import { intakeErrorText, type IntakeFailure } from "@/lib/intake/messages";
-import { CONSENT_BODY, MAX_PHOTOS, NEED_LABEL, NEEDS, type Need } from "@/lib/leads/schema";
+import { CALLS_NOTICE, CONSENT_BODY, MAX_PHOTOS, NEED_LABEL, NEEDS, type Need } from "@/lib/leads/schema";
 import { PolicyLinks } from "@/app/_components/policy-links";
 
 /** Server actions accept ~4 MB per request; leave room for the text fields. */
@@ -86,9 +86,10 @@ export function LeadForm({
 
         <label className="flex items-start gap-2 text-xs text-muted">
           <input type="checkbox" name="consent" className="mt-0.5" />
-          {/* Same words as CONTACT_CONSENT, which is what gets stored. */}
+          {/* Same words as CONTACT_CONSENT, which is what gets stored. Starts empty: no tick, no texts. */}
           <span>{CONSENT_BODY} <PolicyLinks /></span>
         </label>
+        <p className="text-xs text-muted">{CALLS_NOTICE}</p>
         <button disabled={pending} className="btn w-full py-3 text-base">
           {pending ? "Sending…" : "Send"}
         </button>

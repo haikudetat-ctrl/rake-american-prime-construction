@@ -53,10 +53,11 @@ export default async function Terms() {
 
       <h2 id="texts">Text messages</h2>
       <p>
-        When you give us your mobile number on a request form, or agree to texts another way, {COMPANY_NAME} (including {ROOFING_NAME}{" "}
+        When you tick the box to get texts on one of our request forms, or text us first, {COMPANY_NAME} (including {ROOFING_NAME}{" "}
         and {DROPWISE_NAME}) may text you from {LEGAL.textingNumber} about your request and job: confirmations, scheduling, proposal
-        links, updates and reminders. If you tick the box on our roofing form, we may also send follow-ups such as a feedback request or
-        our referral program. Texts may be sent using automated technology. Agreeing is not a condition of buying anything.
+        links, updates and reminders, and after a roofing job your warranty and a feedback request. We do not send offers or our
+        referral program by text. If you leave the box empty, we will call or email you instead. Texts may be sent using automated
+        technology. Agreeing is not a condition of buying anything.
       </p>
       <ul>
         <li>Message frequency varies with your request and job.</li>

@@ -7,6 +7,8 @@ select id as company from public.companies where slug = 'american-prime' \gset
 select tests.act_as('00000000-0000-0000-0000-000000000002');
 select public.create_lead('Pat', '+16095550100', 'pat@example.com', '12 Ocean Ave', 'replacement', null, 'office') as lead \gset
 reset role;
+-- Pat ticked the texting box (as on the website form), so the link may go by text.
+update public.leads set contact_consent_at = now(), contact_consent_text = 'Text me about my request.' where id = :'lead';
 
 select tests.act_as_service();
 select public.seed_catalog(:'company', '{"materials":[],"systems":[],"labor":{}}') as catalog \gset

@@ -39,12 +39,14 @@ export default async function EditProposalPage({ params }: PageProps<"/office/pr
   ].sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
   if (!p?.content.custom) notFound();
   const custom = p.content.custom;
+  // Text only to a homeowner who ticked the texting box (send_proposal checks again).
+  const { data: canText } = p.lead.phone ? await supabase.rpc("can_text", { p_phone: p.lead.phone }) : { data: false };
 
   return (
     <Builder
       proposalId={p.id}
       number={p.content.number}
-      lead={{ id: p.leadId, name: p.lead.name, phone: p.lead.phone, phoneLabel: p.lead.phone ? formatPhone(p.lead.phone) : null, email: p.lead.email, address: p.lead.address }}
+      lead={{ id: p.leadId, name: p.lead.name, phone: p.lead.phone, phoneLabel: p.lead.phone ? formatPhone(p.lead.phone) : null, canText: canText === true, email: p.lead.email, address: p.lead.address }}
       brand={{ name: p.brand.name, phone: p.brand.phone ? formatPhone(p.brand.phone) : null, email: p.brand.email, rep: member.name || null, license: settings.hicNumber }}
       preparedOn={new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", dateStyle: "long" })}
       initial={toWork(custom.title, custom.choose, custom.showLinePrices, p.doc.cosigner, custom.sections)}

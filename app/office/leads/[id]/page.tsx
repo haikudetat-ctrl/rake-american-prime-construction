@@ -115,8 +115,8 @@ export default async function LeadPage({ params, searchParams }: PageProps<"/off
         </div>
         {lead.notes && <p className="sm:col-span-3 whitespace-pre-line text-sm">{lead.notes}</p>}
         {lead.contact_consent_at
-          ? <p className="sm:col-span-3 text-xs text-muted">Agreed to calls and texts on {formatDateTime(lead.contact_consent_at)}.</p>
-          : lead.source === "link" && <p className="sm:col-span-3 text-xs text-warn">Did not tick the text consent box: call rather than text.</p>}
+          ? <p className="sm:col-span-3 text-xs text-muted">Agreed to texts on {formatDateTime(lead.contact_consent_at)}.</p>
+          : <p className="sm:col-span-3 text-xs text-warn">Hasn&apos;t agreed to texts: call or email instead. Rake won&apos;t text this number unless they tick the box on a form or text us first.</p>}
       </section>
 
       <section className="card flex flex-wrap items-center gap-3 text-sm">

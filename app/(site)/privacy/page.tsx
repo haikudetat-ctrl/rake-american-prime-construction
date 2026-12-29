@@ -40,8 +40,8 @@ export default async function PrivacyPolicy() {
       <h2>What we collect</h2>
       <h3>What you give us</h3>
       <ul>
-        <li><strong>Roofing estimate requests:</strong> the kind of work, the property address, your name, phone number, email (optional), notes and any photos you upload, and whether you agreed to calls and texts (we keep the exact wording you agreed to and when).</li>
-        <li><strong>Dumpster requests:</strong> the job address, the date you want it, your name, company (optional), phone number, email (optional) and notes.</li>
+        <li><strong>Roofing estimate requests:</strong> the kind of work, the property address, your name, phone number, email (optional), notes and any photos you upload, and whether you ticked the box to get texts (we keep the exact wording you agreed to and when).</li>
+        <li><strong>Dumpster requests:</strong> the job address, the date you want it, your name, company (optional), phone number, email (optional), notes, and whether you ticked the box to get texts (we keep the exact wording and when).</li>
         <li><strong>Proposals and jobs:</strong> if you go ahead, the details of the work, your electronic signature on the proposal, scheduling, invoices and payment records, and job photos.</li>
         <li><strong>Referrals:</strong> if a past customer sends you our referral link, we know who referred you so we can thank them.</li>
         <li><strong>Calls, texts and emails:</strong> the messages you send us and records of calls, including voicemails.</li>
@@ -61,14 +61,15 @@ export default async function PrivacyPolicy() {
       <ul>
         <li>To reply to your request, check that we serve your address, schedule a visit or delivery, and prepare an estimate or proposal.</li>
         <li>To do the work: assign a crew, deliver and pick up a dumpster, invoice, take payment and keep warranty records.</li>
-        <li>To contact you by call, text or email about your request or job, and, if you agreed, to follow up afterward (for example a feedback request or our referral program).</li>
+        <li>To contact you about your request or job: by call or email, and by text only if you agreed to texts. After a roofing job we ask how we did, and may email you about our referral program; every referral email has a link to stop them.</li>
         <li>To keep the site and our records secure, prevent fraud and spam, and meet legal, tax and licensing obligations.</li>
       </ul>
 
       <h2>Text messages</h2>
       <p>
-        If you give us your mobile number, we text you about your request and job (confirmations, scheduling, proposal links, updates
-        and reminders). Message frequency varies. Message and data rates may apply. Reply <strong>STOP</strong> to stop texts at any
+        We text you only if you tick the box to get texts on a request form, or text us first. Those texts are about your request and
+        job (confirmations, scheduling, proposal links, updates and reminders, and after a roofing job your warranty and a feedback
+        request). We do not send offers or our referral program by text. Message frequency varies. Message and data rates may apply. Reply <strong>STOP</strong> to stop texts at any
         time, or <strong>HELP</strong> for help. You can also tell us by phone or email and we will stop. See our{" "}
         <Link href={`${LEGAL_PATHS.terms}#texts`}>texting terms</Link>.
       </p>

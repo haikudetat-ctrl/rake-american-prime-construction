@@ -11,6 +11,7 @@ import {
   aftercareWarrantyEmail,
   aftercareWarrantySms,
   feedbackFollowupSms,
+  feedbackRequestEmail,
   feedbackRequestSms,
   leadReceivedEmail,
   leadReceivedSms,
@@ -19,9 +20,9 @@ import {
   proposalSignedEmail,
   proposalSignedSms,
   quickInvoiceEmail,
-  referralEarnedSms,
-  referralInviteSms,
-  referralPaidSms,
+  referralEarnedEmail,
+  referralInviteEmail,
+  referralPaidEmail,
   reminderEmail,
   requestApprovedEmail,
   requestApprovedSms,
@@ -71,14 +72,19 @@ function emailConfig() {
   return RESEND_API_KEY && EMAIL_FROM ? { apiKey: RESEND_API_KEY, from: EMAIL_FROM } : null;
 }
 
-async function roofingBrand(companyId: string): Promise<Brand & { email: string | null }> {
+async function roofingBrand(companyId: string): Promise<Brand & { email: string | null; address: string | null }> {
   const { data } = await adminClient()
     .from("brands")
-    .select("display_name, phone, email")
+    .select("display_name, phone, email, address")
     .eq("company_id", companyId)
     .eq("kind", "roofing")
     .single();
-  return { name: data?.display_name ?? "American Prime Construction", phone: data?.phone ?? null, email: data?.email ?? null };
+  return {
+    name: data?.display_name ?? "American Prime Construction",
+    phone: data?.phone ?? null,
+    email: data?.email ?? null,
+    address: data?.address ?? null,
+  };
 }
 
 /** Proposal emails: the link to review and sign, and the signed copy with its PDF. */
@@ -121,6 +127,34 @@ async function deliverProposalEmail(message: OutboxMessage, email: { apiKey: str
   });
 }
 
+/** The feedback request (when we can't text) and the referral program, which is email only. */
+async function deliverAftercareEmail(message: OutboxMessage, email: { apiKey: string; from: string }, appUrl: string) {
+  const p = message.payload;
+  const brand = await roofingBrand(message.company_id);
+  const from = `${brand.name} <${email.from}>`;
+  const to = String(p.to);
+  if (message.kind === "feedback_request") {
+    const content = feedbackRequestEmail({ name: String(p.name), link: `${appUrl}/f/${p.token}` }, brand);
+    await sendEmail({ apiKey: email.apiKey, from, to, replyTo: brand.email, ...content });
+    return;
+  }
+  if (message.kind === "referral_invite") {
+    if (await emailOptedOut(message.company_id, to)) throw new Skip("unsubscribed from referral emails");
+    const unsubscribe = `${appUrl}/f/${p.token}/stop`;
+    const content = referralInviteEmail(
+      { name: String(p.name), link: `${appUrl}/r/${p.code}`, rewardCents: Number(p.reward_cents), unsubscribe },
+      brand,
+    );
+    await sendEmail({ apiKey: email.apiKey, from, to, replyTo: brand.email, headers: { "List-Unsubscribe": `<${unsubscribe}>` }, ...content });
+    return;
+  }
+  // Earned and paid are about a reward they are owed, so they go even after an unsubscribe.
+  const content = message.kind === "referral_earned"
+    ? referralEarnedEmail({ name: String(p.name), friend: String(p.friend), rewardCents: Number(p.reward_cents) }, brand)
+    : referralPaidEmail({ name: String(p.name), friend: String(p.friend), rewardCents: Number(p.reward_cents), method: String(p.method) }, brand);
+  await sendEmail({ apiKey: email.apiKey, from, to, replyTo: brand.email, ...content });
+}
+
 async function dumpsterBrand(companyId: string): Promise<Brand & { email: string | null }> {
   const { data } = await adminClient()
     .from("brands")
@@ -143,10 +177,25 @@ async function dumpsterContact(companyId: string): Promise<Brand & { email: stri
   return { name: brand.name, phone: brand.phone ?? parent.phone, email: brand.email ?? parent.email };
 }
 
-/** Texts to customers (not staff alerts): never sent to a number that replied STOP. */
-const CUSTOMER_SMS = new Set([
-  "request_approved", "proposal_link", "aftercare_warranty", "feedback_request", "referral_invite", "referral_earned", "referral_paid",
-]);
+/**
+ * Texts to customers (not staff alerts): never sent to a number that replied STOP,
+ * and only to one that ticked a texting box on a form (Dec 28). The referral
+ * program is never texted: it goes by email.
+ */
+const CUSTOMER_SMS = new Set(["request_approved", "proposal_link", "aftercare_warranty", "feedback_request"]);
+
+/** Asked again at send time, whatever queued the text: see app.may_text. */
+async function mayText(companyId: string, phone: string, reply: boolean): Promise<boolean> {
+  const { data, error } = await adminClient().rpc("may_text_customer", { p_company: companyId, p_phone: phone, p_reply: reply });
+  if (error) throw new Error(`consent check failed: ${error.message}`);
+  return data === true;
+}
+
+async function emailOptedOut(companyId: string, email: string): Promise<boolean> {
+  const { data } = await adminClient()
+    .from("email_opt_outs").select("email").eq("company_id", companyId).eq("email", email.trim().toLowerCase()).maybeSingle();
+  return Boolean(data);
+}
 
 async function optedOut(companyId: string, phone: string): Promise<boolean> {
   const { data } = await adminClient()
@@ -171,6 +220,10 @@ async function sendReply(sms: SmsClient, message: OutboxMessage): Promise<void> 
   if (optedOut) {
     await db.rpc("mark_text_sent", { p_message_id: p.message_id, p_twilio_sid: null, p_error: "They replied STOP." });
     throw new Skip("recipient opted out");
+  }
+  if (!(await mayText(message.company_id, String(p.to), true))) {
+    await db.rpc("mark_text_sent", { p_message_id: p.message_id, p_twilio_sid: null, p_error: "They haven't agreed to texts." });
+    throw new Skip("no text consent");
   }
   try {
     const sent = await sms.client.send({
@@ -209,6 +262,9 @@ async function deliver(message: OutboxMessage): Promise<void> {
     const sms = smsClient(sender);
     if (CUSTOMER_SMS.has(message.kind) && (await optedOut(message.company_id, String(p.to)))) {
       throw new Skip("recipient replied STOP");
+    }
+    if (CUSTOMER_SMS.has(message.kind) && !(await mayText(message.company_id, String(p.to), false))) {
+      throw new Skip("no text consent");
     }
     let body: string;
     if (message.kind === "request_received") {
@@ -261,18 +317,6 @@ async function deliver(message: OutboxMessage): Promise<void> {
       );
     } else if (message.kind === "feedback_request") {
       body = feedbackRequestSms({ name: String(p.name), link: `${appUrl}/f/${p.token}` }, await roofingBrand(message.company_id));
-    } else if (message.kind === "referral_invite") {
-      body = referralInviteSms(
-        { name: String(p.name), link: `${appUrl}/r/${p.code}`, rewardCents: Number(p.reward_cents) },
-        await roofingBrand(message.company_id),
-      );
-    } else if (message.kind === "referral_earned") {
-      body = referralEarnedSms({ name: String(p.name), friend: String(p.friend), rewardCents: Number(p.reward_cents) }, await roofingBrand(message.company_id));
-    } else if (message.kind === "referral_paid") {
-      body = referralPaidSms(
-        { name: String(p.name), friend: String(p.friend), rewardCents: Number(p.reward_cents), method: String(p.method) },
-        await roofingBrand(message.company_id),
-      );
     } else if (message.kind === "feedback_followup") {
       body = feedbackFollowupSms({ name: String(p.name), rating: String(p.rating), comment: String(p.comment ?? ""), jobId: String(p.job_id) }, appUrl);
     } else if (message.kind === "reward_owed") {
@@ -348,6 +392,10 @@ async function deliver(message: OutboxMessage): Promise<void> {
   }
   if (message.kind === "proposal_link" || message.kind === "proposal_signed" || message.kind === "aftercare_warranty") {
     await deliverProposalEmail(message, email, appUrl);
+    return;
+  }
+  if (message.kind === "feedback_request" || message.kind === "referral_invite" || message.kind === "referral_earned" || message.kind === "referral_paid") {
+    await deliverAftercareEmail(message, email, appUrl);
     return;
   }
   if (message.kind === "sub_invoice_issued") {

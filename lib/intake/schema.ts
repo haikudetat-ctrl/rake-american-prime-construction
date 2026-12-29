@@ -77,6 +77,19 @@ export function requireTownAndZip(value: AddressInput, ctx: z.RefinementCtx) {
   if (!value.zip) ctx.addIssue({ code: "custom", path: ["zip"], message: "Enter the 5-digit ZIP." });
 }
 
+/**
+ * The dumpster form's texting box (Dec 28), shown next to the checkbox and stored
+ * with the request word for word. Texts only: calls are RENTAL_CALLS_NOTICE.
+ * Not legal advice.
+ */
+export const RENTAL_TEXT_CONSENT_BODY =
+  "Text me about this rental. I agree that DropWise Dumpsters, a service of American Prime Construction, may text me at this number about this rental: booking confirmation, delivery and pickup. Texts may be sent by automated technology. Consent is not a condition of purchase. Message frequency varies. Message and data rates may apply. Reply STOP to opt out, HELP for help.";
+export const RENTAL_TEXT_CONSENT_POLICIES = "See our Terms of Use and Privacy Policy.";
+export const RENTAL_TEXT_CONSENT = `${RENTAL_TEXT_CONSENT_BODY} ${RENTAL_TEXT_CONSENT_POLICIES}`;
+/** Under the form, with no checkbox. Not stored. */
+export const RENTAL_CALLS_NOTICE =
+  "By sending this request you agree that we may call you at this number about this rental. Texting is separate: we only text you if you tick the box above.";
+
 export const rentalRequestSchema = z
   .object({
     contactName: z.string().trim().min(2).max(120),
@@ -106,6 +119,8 @@ export const rentalRequestSchema = z
       .optional()
       .catch(undefined),
     notes: optionalText(1000),
+    // The texting box, which starts empty. Unticked means no texts.
+    consent: z.literal("on").optional(),
     // Bot checks: a hidden field people never fill, and a signed render time.
     website: z.string().max(0).optional(),
     formToken: z.string().max(200),

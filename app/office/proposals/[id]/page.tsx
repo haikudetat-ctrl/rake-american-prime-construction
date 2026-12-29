@@ -45,6 +45,9 @@ export default async function ProposalPage({ params, searchParams }: PageProps<"
     .maybeSingle();
   if (!proposal) notFound();
   const lead = Array.isArray(proposal.leads) ? proposal.leads[0] : proposal.leads;
+  // Text only to a homeowner who ticked the texting box (send_proposal checks again).
+  const { data: canTextRow } = lead?.phone ? await supabase.rpc("can_text", { p_phone: lead.phone }) : { data: false };
+  const canText = canTextRow === true;
   const signature = Array.isArray(proposal.proposal_signatures) ? proposal.proposal_signatures[0] : proposal.proposal_signatures;
   // Owners only (RLS): the cost build-up behind each price.
   const { data: costRow } = isOwner
@@ -131,7 +134,7 @@ export default async function ProposalPage({ params, searchParams }: PageProps<"
           <input type="hidden" name="proposalId" value={proposal.id} />
           <span className="font-semibold">Send to {lead?.name}</span>
           <label className="flex items-center gap-2">
-            <input type="checkbox" name="byText" defaultChecked={Boolean(lead?.phone)} disabled={!lead?.phone} /> Text {lead?.phone ? formatPhone(lead.phone) : "(no phone)"}
+            <input type="checkbox" name="byText" defaultChecked={canText} disabled={!canText} /> Text {lead?.phone ? `${formatPhone(lead.phone)}${canText ? "" : " (hasn't agreed to texts)"}` : "(no phone)"}
           </label>
           <label className="flex items-center gap-2">
             <input type="checkbox" name="byEmail" defaultChecked={Boolean(lead?.email)} disabled={!lead?.email} /> Email {lead?.email ?? "(no email)"}

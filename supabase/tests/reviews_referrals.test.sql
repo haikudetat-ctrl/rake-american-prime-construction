@@ -1,7 +1,7 @@
 -- Aftercare: Mark final, feedback, review link, referrals and rewards.
 begin;
 \ir support/fixtures.sql
-select plan(25);
+select plan(31);
 
 select id as company from public.companies where slug = 'american-prime' \gset
 select id as brand from public.brands where company_id = :'company' and kind = 'roofing' \gset
@@ -24,6 +24,8 @@ end $$;
 
 select tests.make_job(1, '+16095550101', 1500000) as job1 \gset
 select tests.make_job(2, '+16095550102', 1200000) as job2 \gset
+-- Customer 1 ticked the texting box; customer 2 didn't.
+update public.leads set contact_consent_at = now(), contact_consent_text = 'Text me about my request.' where phone = '+16095550101';
 
 -- Mark final ---------------------------------------------------------------------------
 select tests.act_as('00000000-0000-0000-0000-000000000001');
@@ -57,6 +59,8 @@ reset role;
 select ok((select run_after > now() + interval '2 days' from public.outbox_messages where kind = 'referral_invite'),
   'referral link follows a few days later');
 select is((select count(*)::int from public.outbox_messages where kind = 'feedback_followup'), 0, 'no follow-up for great');
+select is((select channel || ':' || (payload ->> 'to') from public.outbox_messages where kind = 'referral_invite'), 'email:c1@example.com',
+  'the referral invite goes by email, not text');
 
 -- Google link comes from settings.
 insert into public.review_settings (company_id, google_review_url, reward_cents) values (:'company', 'https://g.page/r/example/review', 15000);
@@ -75,6 +79,10 @@ select is(public.record_review_click(:'token2'), 'https://g.page/r/example/revie
 reset role;
 select is((select follow_up from public.aftercare where job_id = :'job2'), 'open', 'follow-up opened');
 select is((select count(*)::int from public.outbox_messages where kind = 'feedback_followup'), 1, 'owner texted about it');
+select is((select count(*)::int from public.outbox_messages where channel = 'sms' and kind in ('aftercare_warranty', 'feedback_request') and payload ->> 'job_id' = :'job2'), 0,
+  'no texts to a homeowner who left the texting box empty');
+select is((select count(*)::int from public.outbox_messages where kind = 'feedback_request' and channel = 'email' and payload ->> 'job_id' = :'job2'), 1,
+  'their feedback request goes by email instead');
 
 -- Referrals ----------------------------------------------------------------------------
 select tests.act_as_service();
@@ -109,6 +117,14 @@ select public.mark_reward_paid(id, 'gift_card', 'Amazon card #123') from public.
 select is((public.review_numbers(current_date - 30) ->> 'rewards_owed_cents')::int, 0, 'nothing owed once paid');
 reset role;
 select is((select status from public.referrals where lead_id = :'friend_lead'), 'paid', 'reward paid and recorded');
+select is((select count(*)::int from public.outbox_messages where kind like 'referral%' and channel = 'sms'), 0,
+  'nothing about referrals is ever texted');
+
+-- Unsubscribing from referral emails (from the link in the invite).
+select tests.act_as_service();
+select ok(public.unsubscribe_referral_emails(:'token1'), 'unsubscribe link works');
+reset role;
+select is((select email from public.email_opt_outs), 'c1@example.com', 'their email is on the opt-out list');
 
 select * from finish();
 rollback;

@@ -35,17 +35,21 @@ export const SOURCE_LABEL: Record<string, string> = {
 };
 
 /**
- * Shown next to the checkbox and stored with the lead word for word, so the
- * record shows exactly what the homeowner agreed to. It names who will text,
- * what about, frequency, rates, STOP and HELP, and points to the Terms and
- * Privacy Policy, which is what carriers' A2P 10DLC reviewers look for. It
- * also covers follow-ups (feedback and referral texts), which are closer to
- * marketing than to the job itself. Not legal advice.
+ * Texts only (Dec 28). Shown next to the texting checkbox, which starts empty,
+ * and stored with the lead word for word, so the record shows exactly what the
+ * homeowner agreed to. It names who will text, what about (only the request
+ * and the job, nothing promotional), frequency, rates, STOP and HELP, and
+ * points to the Terms and Privacy Policy, which is what carriers' A2P 10DLC
+ * reviewers look for. Calls are covered by CALLS_NOTICE, not by this box, and
+ * the referral program goes by email. Not legal advice.
  */
 export const CONSENT_BODY =
-  "I agree that American Prime Construction (Authority Roofing) may call and text me at this number about my request and job, and with follow-ups such as feedback requests and referral offers, including by automated technology. Consent is not a condition of purchase. Message frequency varies. Message and data rates may apply. Reply STOP to opt out, HELP for help.";
+  "Text me about my request. I agree that American Prime Construction (Authority Roofing) may text me at this number about my estimate request, appointments, proposal and job, including my warranty and a feedback request when the job is done. Texts may be sent by automated technology. Consent is not a condition of purchase. Message frequency varies. Message and data rates may apply. Reply STOP to opt out, HELP for help.";
 /** The last sentence; the form links its two names. */
 export const CONSENT_POLICIES = "See our Terms of Use and Privacy Policy.";
+/** Under the form, with no checkbox: giving a number to be called back about a request. Not stored. */
+export const CALLS_NOTICE =
+  "By sending this request you agree that we may call you at this number about it. Texting is separate: we only text you if you tick the box above.";
 export const CONTACT_CONSENT = `${CONSENT_BODY} ${CONSENT_POLICIES}`;
 
 /** Homeowner photos on the public form. */

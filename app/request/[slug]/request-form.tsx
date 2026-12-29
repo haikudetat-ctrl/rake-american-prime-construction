@@ -5,6 +5,7 @@ import { PolicyLinks } from "@/app/_components/policy-links";
 import { Flash } from "@/app/_components/flash";
 import { useIntakeSubmit } from "@/app/_components/use-intake-submit";
 import { DUMPSTER_SIZES } from "@/lib/intake/sizes";
+import { RENTAL_CALLS_NOTICE, RENTAL_TEXT_CONSENT_BODY } from "@/lib/intake/schema";
 import { intakeErrorText, type IntakeFailure } from "@/lib/intake/messages";
 
 export function RequestForm({
@@ -86,11 +87,12 @@ export function RequestForm({
             placeholder="Where to put it, gate codes, tight driveway…" />
         </label>
 
-        <p className="text-xs text-muted">
-          By sending this request you agree that DropWise Dumpsters, a service of American Prime Construction, may call and text
-          this number about this rental (confirmations, delivery and pickup), including by automated technology. Message frequency
-          varies. Message and data rates may apply. Reply STOP to opt out, HELP for help. <PolicyLinks />
-        </p>
+        <label className="flex items-start gap-2 text-xs text-muted">
+          <input type="checkbox" name="consent" className="mt-0.5" />
+          {/* Same words as RENTAL_TEXT_CONSENT, which is what gets stored. Starts empty: no tick, no texts. */}
+          <span>{RENTAL_TEXT_CONSENT_BODY} <PolicyLinks /></span>
+        </label>
+        <p className="text-xs text-muted">{RENTAL_CALLS_NOTICE}</p>
         <button disabled={pending} className="btn w-full py-3 text-base">
           {pending ? "Sending…" : "Send request"}
         </button>
