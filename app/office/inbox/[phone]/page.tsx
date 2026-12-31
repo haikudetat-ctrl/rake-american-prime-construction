@@ -1,121 +1,101 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sendText } from "@/app/office/actions";
 import { Notice } from "@/app/office/_notice";
-import { Callout } from "@/app/_ui/callout";
-import { RailCard, WithRail } from "@/app/_ui/context-rail";
 import { Unavailable } from "@/app/_ui/states";
 import { requireStaff } from "@/lib/auth";
-import { STAGE_LABEL, type Stage } from "@/lib/leads/schema";
-import { formatDateTime } from "@/lib/dates";
-import { formatPhone, toE164 } from "@/lib/phone";
+import { companyToday } from "@/lib/dates";
+import { contactName, toE164 } from "@/lib/phone";
+import { loadPulse } from "@/lib/phone/pulse";
+import { nextThreadWindow, textingState, threadWindow, type ThreadMessage } from "@/lib/phone/thread";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { sendTextInline } from "../actions";
+import { Conversation } from "../_conversation";
+import { LiveRefresh } from "../_live";
+import { ConversationHeader, ConversationRail, ConversationScreen, TextingBlocked } from "../_parts";
 
-const STATUS: Record<string, string> = { queued: "Sending…", sent: "Sent", failed: "Not delivered" };
+type Row = {
+  id: string;
+  direction: "in" | "out";
+  body: string;
+  media_urls: string[] | null;
+  status: string;
+  error: string | null;
+  read_at: string | null;
+  created_at: string;
+};
 
+/**
+ * One conversation (Figma V2 59 and 60). The history scrolls inside a frame as
+ * tall as the window and the reply box stays in reach, so the link in a text
+ * alert lands on the newest text with the keyboard one tap away.
+ */
 export default async function ThreadPage({ params, searchParams }: PageProps<"/office/inbox/[phone]">) {
   await requireStaff();
   const phone = toE164(decodeURIComponent((await params).phone));
   if (!phone) notFound();
   const query = await searchParams;
+  const size = threadWindow(query.n);
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: messages, error: messagesError }, { data: optOut, error: optOutError }, { data: lead }, { data: customer }] = await Promise.all([
-    supabase.from("messages").select("id, direction, body, media_urls, status, error, created_at").eq("phone", phone)
-      .order("created_at").limit(300),
+  // Taken before the reads below, so anything that lands in between shows up as a
+  // difference on the next poll instead of being missed.
+  const pulse = await loadPulse(supabase, phone);
+  const [{ data, error: messagesError }, { data: optOut, error: optOutError }, { data: canText, error: canTextError }, { data: lead }, { data: customer }] = await Promise.all([
+    // The newest texts, one more than a page so we know whether earlier ones exist.
+    supabase.from("messages").select("id, direction, body, media_urls, status, error, read_at, created_at").eq("phone", phone)
+      .order("created_at", { ascending: false }).limit(size + 1),
     supabase.from("sms_opt_outs").select("opted_out_at").eq("phone", phone).is("opted_in_at", null).maybeSingle(),
+    supabase.rpc("can_text", { p_phone: phone, p_reply: true }),
     supabase.from("leads").select("id, name, stage").eq("phone", phone).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("customers").select("id, name").eq("phone", phone).limit(1).maybeSingle(),
   ]);
-  // Opening the thread marks it read.
-  if ((messages ?? []).some((m) => m.direction === "in")) await supabase.rpc("mark_thread_read", { p_phone: phone });
+  const rows = ((data ?? []) as Row[]).slice(0, size).reverse();
+  // Opening the thread marks it read. Skipped when nothing is unread, so the
+  // live reloads of an open conversation don't each write to the database.
+  if (rows.some((m) => m.direction === "in" && !m.read_at)) await supabase.rpc("mark_thread_read", { p_phone: phone });
 
-  const returnTo = `/office/inbox/${encodeURIComponent(phone)}`;
-  const name = lead?.name ?? customer?.name ?? formatPhone(phone);
-  // If the opt-out check fails, assume texting is paused rather than risk texting someone who said STOP.
-  const paused = Boolean(optOut) || Boolean(optOutError);
+  const here = `/office/inbox/${encodeURIComponent(phone)}`;
+  const name = contactName(lead?.name ?? customer?.name, phone);
+  const today = companyToday();
+  // If a check fails, texting stays off rather than risk texting someone who said STOP.
+  const texting = textingState({
+    optOut: optOut ?? null,
+    optOutFailed: Boolean(optOutError),
+    canText: canTextError ? null : canText === true,
+  });
+  const messages: ThreadMessage[] = rows.map((m) => ({
+    id: m.id, direction: m.direction, body: m.body, media: m.media_urls?.length ?? 0, status: m.status, error: m.error, at: m.created_at,
+  }));
+  const larger = (data ?? []).length > size ? nextThreadWindow(size) : null;
+  const linked = { lead: lead ?? null, customer: customer ?? null };
+
   return (
-    <>
-      <Notice searchParams={query} />
-      <header className="space-y-1">
-        <p className="eyebrow"><Link className="hover:underline" href="/office/inbox">‹ Inbox</Link> · Texts</p>
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="page-title">{name}</h1>
-          <a className="btn-secondary ml-auto" href={`tel:${phone}`}>Call</a>
-        </div>
-        <p className="text-muted">{formatPhone(phone)}</p>
-      </header>
-
-      <WithRail
-        rail={
-          <>
-            <RailCard title="Connected to this number">
-              {lead || customer ? (
-                <ul className="space-y-1.5">
-                  {lead && <li><Link className="font-semibold text-accent hover:underline" href={`/office/leads/${lead.id}`}>Lead · {lead.name}</Link><span className="block text-xs text-muted">Stage · {STAGE_LABEL[lead.stage as Stage] ?? lead.stage}</span></li>}
-                  {customer && <li><Link className="font-semibold text-accent hover:underline" href={`/office/customers/${customer.id}`}>Customer · {customer.name}</Link></li>}
-                </ul>
-              ) : <p className="text-muted">No lead or customer has this number yet.</p>}
-              <p className="text-xs text-muted">Links open separate records. Changing a lead or customer there doesn&apos;t change these texts.</p>
-            </RailCard>
-            <RailCard title="Calls and voicemail">
-              <Link className="text-sm font-semibold text-accent hover:underline" href="/office/inbox?tab=calls">Open the call log</Link>
-              <p className="text-xs text-muted">Answered and missed calls, with any voicemail to play.</p>
-            </RailCard>
-            <RailCard title="What each status means">
-              <dl className="space-y-1 text-xs">
-                <div><dt className="inline font-semibold">Sending…</dt> <dd className="inline text-muted">queued, not sent yet</dd></div>
-                <div><dt className="inline font-semibold">Sent</dt> <dd className="inline text-muted">sent, not proof it was read</dd></div>
-                <div><dt className="inline font-semibold">Not delivered</dt> <dd className="inline text-muted">failed; the reason shows on the text</dd></div>
-              </dl>
-            </RailCard>
-          </>
-        }
-      >
-        {messagesError ? (
-          <Unavailable area="This conversation">Reload to try again.</Unavailable>
-        ) : (
-          <section aria-label={`Texts with ${name}`} className="card space-y-2">
-            {(messages ?? []).map((m) => (
-              <div key={m.id} className={`flex ${m.direction === "out" ? "justify-end" : "justify-start"}`}>
-                <div className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${m.direction === "out" ? "bg-accent text-accent-foreground" : "bg-sunken"}`}>
-                  {m.body && <p className="whitespace-pre-line">{m.body}</p>}
-                  {(m.media_urls ?? []).map((_: string, i: number) => (
-                    <a key={i} href={`/api/twilio/media/${m.id}/${i}`} target="_blank" rel="noreferrer" className="block underline">
-                      Photo {i + 1}
-                    </a>
-                  ))}
-                  <p className="mt-1 text-xs opacity-75">
-                    {formatDateTime(m.created_at)} · {m.direction === "out" ? (STATUS[m.status] ?? m.status) : "Received"}
-                    {m.error && ` (${m.error})`}
-                  </p>
-                </div>
-              </div>
-            ))}
-            {(messages ?? []).length === 0 && <p className="text-sm text-muted">No texts with this number yet.</p>}
-          </section>
-        )}
-
-        {paused ? (
-          <Callout tone="warning" title="Texting is paused" role="status">
-            {optOut
-              ? <>This number replied STOP on {formatDateTime(optOut.opted_out_at)}. They have to text START before anyone can text them again.</>
-              : <>We couldn&apos;t check whether this number opted out, so sending is off for now. Reload to try again.</>}
-            {" "}No text can be sent from this conversation.
-          </Callout>
-        ) : (
-          <form action={sendText} className="card space-y-2">
-            <input type="hidden" name="phone" value={phone} />
-            <input type="hidden" name="returnTo" value={returnTo} />
-            <label className="sr-only" htmlFor="reply">Reply</label>
-            <textarea id="reply" name="body" required rows={3} maxLength={1600} className="input w-full" placeholder="Reply from the business number…" />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-muted">Up to 1,600 characters. Sent from the business number.</p>
-              <button className="btn">Send</button>
-            </div>
-          </form>
-        )}
-      </WithRail>
-    </>
+    <ConversationScreen
+      top={
+        <>
+          <Notice searchParams={query} />
+          <ConversationHeader phone={phone} name={name} linked={linked} />
+          <LiveRefresh pulse={pulse} scope="thread" phone={phone} />
+        </>
+      }
+      rail={<ConversationRail linked={linked} texting={texting} />}
+    >
+      {messagesError ? (
+        <div><Unavailable area="This conversation">Reload to try again.</Unavailable></div>
+      ) : (
+        <Conversation
+          phone={phone}
+          name={name}
+          messages={messages}
+          today={today}
+          // The anchor puts the oldest text now on screen back in view once the earlier ones load above it.
+          earlierHref={larger && messages[0] ? `${here}?n=${larger}#m-${messages[0].id}` : null}
+          blocked={texting.kind === "open" ? null : <TextingBlocked texting={texting} today={today} />}
+          sendAction={sendTextInline}
+          fallbackAction={sendText}
+          returnTo={here}
+        />
+      )}
+    </ConversationScreen>
   );
 }
