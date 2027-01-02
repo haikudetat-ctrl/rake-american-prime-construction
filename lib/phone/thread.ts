@@ -78,13 +78,22 @@ function weekday(key: string): string {
 }
 
 /**
+ * Whether a day has to name its year. Not when it is this calendar year, and
+ * not in the months after New Year either: on Jan 2, "Thu · Dec 31" says more
+ * than "Dec 31, 2026", and a text can't be from a December that hasn't come.
+ */
+function needsYear(key: string, today: string): boolean {
+  return key.slice(0, 4) !== today.slice(0, 4) && key <= addDays(today, -180);
+}
+
+/**
  * The divider above a day's texts (Figma V2 59: "Today · Nov 8"). Older days
- * name the weekday; another year names the year instead.
+ * name the weekday; a day far enough back to need its year names that instead.
  */
 export function dayLabel(key: string, today: string): string {
   if (key === today) return `Today · ${monthDay(key)}`;
   if (key === addDays(today, -1)) return `Yesterday · ${monthDay(key)}`;
-  if (key.slice(0, 4) === today.slice(0, 4)) return `${weekday(key)} · ${monthDay(key)}`;
+  if (!needsYear(key, today)) return `${weekday(key)} · ${monthDay(key)}`;
   return `${monthDay(key)}, ${key.slice(0, 4)}`;
 }
 
@@ -109,7 +118,7 @@ export function whenLabel(iso: string, today: string, timeZone = COMPANY_TIMEZON
   const clock = clockLabel(iso, timeZone);
   if (key === today) return `today at ${clock}`;
   if (key === addDays(today, -1)) return `yesterday at ${clock}`;
-  if (key.slice(0, 4) === today.slice(0, 4)) return `on ${monthDay(key)} at ${clock}`;
+  if (!needsYear(key, today)) return `on ${monthDay(key)} at ${clock}`;
   return `on ${monthDay(key)}, ${key.slice(0, 4)}`;
 }
 
@@ -124,7 +133,7 @@ export function listTime(iso: string, today: string, timeZone = COMPANY_TIMEZONE
   if (key === today) return clockLabel(iso, timeZone);
   if (key === addDays(today, -1)) return "Yesterday";
   if (key > addDays(today, -7) && key < today) return weekday(key);
-  if (key.slice(0, 4) === today.slice(0, 4)) return monthDay(key);
+  if (!needsYear(key, today)) return monthDay(key);
   return `${monthDay(key)}, ${key.slice(0, 4)}`;
 }
 

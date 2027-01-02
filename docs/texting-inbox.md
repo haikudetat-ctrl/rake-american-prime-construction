@@ -65,15 +65,16 @@ The brief was to look for open source before building. Short version: the screen
 
 - `npm run lint`: passed.
 - `npm run typecheck`: passed.
-- `npm test`: 53 files, 545 tests passed (main: 50 files, 467 tests). The three new files cover the day and time labels, statuses, previews, the texting gate, paging, both pages rendered on the server with a recording fake Supabase client, the pulse route, both actions, and every state of the conversation component.
+- `npm test`: 53 files, 546 tests passed (main: 50 files, 467 tests). The three new files cover the day and time labels, statuses, previews, the texting gate, paging, both pages rendered on the server with a recording fake Supabase client, the pulse route, both actions, and every state of the conversation component.
 - `npm run build`: passed (70 pages), with the Supabase variables pointed at a local stand-in.
-- `npm run db:test`: **not run here** (no Postgres or pgTAP in the build environment). No SQL changed. CI runs it on the pull request.
+- `npm run db:test`: **not run here** (no Postgres or pgTAP in the build environment). No SQL changed. CI ran it on the pull request's first push and it passed.
 - **Chrome, real pages**: the production build against a throwaway stand-in for Supabase Auth and PostgREST (synthetic data, in memory, kept outside the repo), signed in as an office user. 28 of 28 checks: the list and its pills; a text arriving in the list by itself; opening a conversation and the badge catching up; a reply showing as "Sending…" then "Sent" exactly once through the real server function; an inbound text appearing in an open conversation and being marked read; a later failure showing with its reason; STOP closing the reply box by itself; "Text a number" for a number that can't be texted and for a bad number; the calls tab; phone layout; "Try again".
 - **Chrome, synthetic preview** (`/dev/inbox`): 34 of 34 checks on scrolling, the "New text" button, the reply box growing, Enter and Return, refusals and layout at 390 and 1440 wide. Two console 404s were ignored in every browser run because neither is this change's: `/favicon.ico`, which the repo doesn't have, and the Vercel Analytics script, which only exists on Vercel.
 - **WebKit 27.2** (the Playwright build of the engine behind every iPhone browser), same production build: 23 of 23 checks on the preview and the real pages at an iPhone 15 size and at 1440 wide, including opening at the newest text, holding position while reading, sending, and the reply box growing.
 - **With the unconfirmed-prices banner showing**: the page does not scroll and the reply box clears the tab bar at 390x844, 360x640, 1440x1024 and 1280x720. Before the frame measured its position, Send sat 46px under the tab bar on a phone in that state.
 - **Dark theme**: viewed at phone size. Every text and background pair in the conversation computes to 4.5:1 or better in both themes, except the Send button while it is dimmed for an empty box.
 - **Header tap boxes**: 36px tall or more (Call 44px), none overlapping, at 320, 390 and 1440 wide in both engines.
+- **Jan 2, one change after the runs above:** day labels no longer spell out last year for recent days. On Jan 2 a conversation from that Thursday read "Dec 31, 2026"; it now reads "Thu · Dec 31". Lint, typecheck and the unit tests were re-run. The browser runs were not repeated for this one-function change.
 
 Not verified, and worth a look on the preview before merging:
 

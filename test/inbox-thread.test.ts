@@ -38,6 +38,21 @@ describe("conversation days and times", () => {
     expect(dayLabel("2026-12-31", "2027-01-01")).toBe("Yesterday · Dec 31");
   });
 
+  it("doesn't spell out last year in the weeks after New Year", () => {
+    // On Saturday Jan 2, last Thursday is "Thu · Dec 31", not "Dec 31, 2026".
+    expect(dayLabel("2026-12-31", "2027-01-02")).toBe("Thu · Dec 31");
+    expect(dayLabel("2026-12-28", "2027-01-02")).toBe("Mon · Dec 28");
+    expect(whenLabel("2026-12-31T14:22:00Z", "2027-01-02")).toBe("on Dec 31 at 9:22 AM");
+    expect(listTime("2026-12-31T14:12:00Z", "2027-01-02")).toBe("Thu");
+    expect(listTime("2026-12-20T14:12:00Z", "2027-01-02")).toBe("Dec 20");
+    // Half a year back and in another year, the year is what tells two Junes apart.
+    expect(dayLabel("2026-06-01", "2027-01-02")).toBe("Jun 1, 2026");
+    expect(whenLabel("2026-06-01T14:22:00Z", "2027-01-02")).toBe("on Jun 1, 2026");
+    expect(listTime("2026-06-01T14:12:00Z", "2027-01-02")).toBe("Jun 1, 2026");
+    // The same calendar year never needs it, however long ago.
+    expect(dayLabel("2026-01-05", "2026-12-30")).toBe("Mon · Jan 5");
+  });
+
   it("splits a conversation where the day changes, keeping the order it was given", () => {
     const days = groupByDay(
       [text("a", "2026-11-07T15:00:00Z"), text("b", "2026-11-08T03:30:00Z"), text("c", "2026-11-08T14:12:00Z"), text("d", "2026-11-08T14:16:00Z")],
