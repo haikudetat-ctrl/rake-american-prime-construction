@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { COMPANY_TIMEZONE } from "@/lib/dates";
+import { isPlaceholderName } from "@/lib/phone";
 
 // Pure pieces of the business phone: Twilio request signatures, TwiML, hours.
 // No I/O here, so it is unit-tested.
@@ -72,9 +73,6 @@ export function spokenNumber(phone: string | null | undefined): string | null {
   return spell(digits);
 }
 
-/** Placeholder names Rake gives a stranger's lead ("New caller +1609…"); not worth saying. */
-const PLACEHOLDER_NAME = /^new (caller|texter)\b/i;
-
 /**
  * Who to announce on the screen: the lead's (or customer's) name when it's a
  * real one, else the number read out, else "a blocked number". The name is
@@ -88,7 +86,8 @@ export function callerAnnouncement(p: { name?: string | null; phone?: string | n
     .trim()
     .slice(0, 60)
     .trim();
-  if (name && /\p{L}/u.test(name) && !PLACEHOLDER_NAME.test(name)) return name;
+  // A placeholder ("New caller +1609…") is not worth saying; the number is read out instead.
+  if (name && /\p{L}/u.test(name) && !isPlaceholderName(name)) return name;
   return spokenNumber(p.phone) ?? "a blocked number";
 }
 

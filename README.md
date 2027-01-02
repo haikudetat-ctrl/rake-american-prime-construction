@@ -21,6 +21,7 @@ app/request/[slug]   public dumpster request link (no login)
 app/roof/[slug]      public roofing estimate link (no login), with past-job photos
 app/office           owner/office: today, dumpster requests, roofing leads, subcontracting, inbox (texts, calls), jobs (P&L, aftercare), stock, referrals, cans, customers, billing, numbers, settings
 app/office/subs      subcontract jobs: week board, close a job (crew split + contractor invoice), payroll, setup
+app/office/inbox     texts and calls to the business number: list, conversation, live updates (docs/texting-inbox.md)
 app/driver           driver run, English/Spanish
 app/crew             roofing crew jobs, English/Spanish (no prices)
 app/office/proposals proposal builder for work the price list can't price (docs/proposal-builder.md)

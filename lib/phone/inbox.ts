@@ -8,6 +8,10 @@ export type Thread = {
   lastBody: string;
   lastAt: string;
   lastDirection: "in" | "out";
+  /** The newest text's status, so the list can say when a reply didn't go out. */
+  lastStatus: string;
+  /** Attachments on the newest text, for a text that was only a photo. */
+  lastMedia: number;
   unread: number;
 };
 
@@ -15,6 +19,8 @@ type Row = {
   phone: string;
   body: string;
   direction: "in" | "out";
+  status?: string | null;
+  media_urls?: string[] | null;
   read_at: string | null;
   created_at: string;
   lead_id: string | null;
@@ -39,6 +45,8 @@ export function groupThreads(rows: Row[]): Thread[] {
         lastBody: row.body,
         lastAt: row.created_at,
         lastDirection: row.direction,
+        lastStatus: row.status ?? (row.direction === "in" ? "received" : "sent"),
+        lastMedia: row.media_urls?.length ?? 0,
         unread: 0,
       };
       threads.set(row.phone, thread);
@@ -55,7 +63,7 @@ export function groupThreads(rows: Row[]): Thread[] {
 export async function loadThreads(supabase: SupabaseClient): Promise<Thread[] | null> {
   const { data, error } = await supabase
     .from("messages")
-    .select("phone, body, direction, read_at, created_at, lead_id, customer_id, leads(name), customers(name)")
+    .select("phone, body, direction, status, media_urls, read_at, created_at, lead_id, customer_id, leads(name), customers(name)")
     .order("created_at", { ascending: false })
     .limit(500);
   if (error) return null;

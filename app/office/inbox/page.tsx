@@ -1,15 +1,17 @@
 import Link from "next/link";
-import { sendText } from "@/app/office/actions";
 import { Notice } from "@/app/office/_notice";
 import { RailCard, WithRail } from "@/app/_ui/context-rail";
 import { Empty, Unavailable } from "@/app/_ui/states";
 import { StatusPill, type Tone } from "@/app/_ui/status-pill";
-import { WorkList, WorkRow } from "@/app/_ui/work-row";
 import { requireStaff } from "@/lib/auth";
-import { formatDateTime } from "@/lib/dates";
-import { loadThreads } from "@/lib/phone/inbox";
+import { companyToday, formatDateTime } from "@/lib/dates";
 import { formatPhone } from "@/lib/phone";
+import { loadThreads } from "@/lib/phone/inbox";
+import { loadPulse } from "@/lib/phone/pulse";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { openThread } from "./actions";
+import { LiveRefresh } from "./_live";
+import { ThreadRows } from "./_parts";
 
 const CALL_STATUS: Record<string, { label: string; tone: Tone }> = {
   ringing: { label: "Ringing", tone: "neutral" },
@@ -29,6 +31,8 @@ export default async function InboxPage({ searchParams }: PageProps<"/office/inb
   const params = await searchParams;
   const calls = params.tab === "calls";
   const supabase = await createSupabaseServerClient();
+  // Before the reads below, so a text that lands in between is caught by the next poll.
+  const pulse = calls ? null : await loadPulse(supabase, null);
 
   return (
     <>
@@ -42,22 +46,31 @@ export default async function InboxPage({ searchParams }: PageProps<"/office/inb
         <Link className={calls ? "btn-secondary" : "btn"} aria-current={calls ? undefined : "page"} href="/office/inbox">Texts</Link>
         <Link className={calls ? "btn" : "btn-secondary"} aria-current={calls ? "page" : undefined} href="/office/inbox?tab=calls">Calls and voicemail</Link>
       </nav>
-      <WithRail rail={<NewText />}>
+      <WithRail rail={<TextANumber />}>
         {calls ? <CallLog supabase={supabase} /> : <Threads supabase={supabase} />}
       </WithRail>
+      {/* The call log has no pulse of its own yet; it reloads on navigation as before. */}
+      {calls ? null : <LiveRefresh pulse={pulse} scope="list" />}
     </>
   );
 }
 
-function NewText() {
+/**
+ * Opens a number's conversation rather than sending from here: that screen
+ * shows what was said before and whether the number can be texted at all,
+ * before anyone writes a message that the consent rule would refuse.
+ */
+function TextANumber() {
   return (
-    <RailCard title="New text">
-      <form action={sendText} className="space-y-2">
-        <label className="label"><span>To</span><input name="phone" type="tel" required className="input" /></label>
-        <label className="label"><span>Message</span><textarea name="body" required rows={3} maxLength={1600} className="input" /></label>
-        <button className="btn w-full">Send</button>
+    <RailCard title="Text a number">
+      <form action={openThread} className="space-y-2">
+        <label className="label">
+          <span>Mobile number</span>
+          <input name="phone" type="tel" inputMode="tel" autoComplete="off" required placeholder="(609) 555-0100" className="input" />
+        </label>
+        <button className="btn w-full">Open conversation</button>
       </form>
-      <p className="text-xs text-muted">Sent from the business number. Only text people who agreed to texts. Sending means queued, not delivered.</p>
+      <p className="text-xs text-muted">Texts go out from the business number, and only to people who agreed to texts or texted us first.</p>
     </RailCard>
   );
 }
@@ -66,19 +79,7 @@ async function Threads({ supabase }: { supabase: Awaited<ReturnType<typeof creat
   const threads = await loadThreads(supabase);
   if (!threads) return <Unavailable area="Texts">Reload to try again.</Unavailable>;
   if (threads.length === 0) return <Empty title="No texts yet">Texts to the business number land here.</Empty>;
-  return (
-    <WorkList label="Texts" headings={["Person", "Last message"]}>
-      {threads.map((t) => (
-        <WorkRow
-          key={t.phone}
-          href={`/office/inbox/${encodeURIComponent(t.phone)}`}
-          title={t.name ?? formatPhone(t.phone)}
-          detail={`${t.lastDirection === "out" ? "You: " : ""}${t.lastBody || "(photo)"} · ${formatDateTime(t.lastAt)}`}
-          aside={t.unread > 0 ? <StatusPill tone="warning">{t.unread === 1 ? "1 new" : `${t.unread} new`}</StatusPill> : undefined}
-        />
-      ))}
-    </WorkList>
-  );
+  return <ThreadRows threads={threads} today={companyToday()} />;
 }
 
 async function CallLog({ supabase }: { supabase: Awaited<ReturnType<typeof createSupabaseServerClient>> }) {
